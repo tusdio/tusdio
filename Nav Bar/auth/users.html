@@ -18,9 +18,9 @@
         <h1 class="logo">TUSDIO.</h1>
       </a>
 
-      <button class="menu-toggle" aria-label="Toggle Navigation">&#9776;</button>
+      <button class="menu-toggle" type="button" aria-label="Toggle Navigation" aria-expanded="false" aria-controls="mainNav">&#9776;</button>
 
-    <nav>
+    <nav id="mainNav">
       <ul class="nav-links">
        <li><a href="../About Us/index.html">About</a></li>
           <li><a href="../Services/index.html">Services</a></li>
@@ -31,7 +31,7 @@
 
         <!-- Dynamic user area -->
         <li id="navUserArea" class="nav-user-area">
-          <a href="./auth/login.html">Login</a>
+          <a href="./login.html">Login</a>
         </li>
       </ul>
     </nav>
@@ -45,11 +45,11 @@
     <div class="status-strip glass" id="statusStrip">
       <div class="status-strip-left">
         <span class="status-dot" id="syncStatusDot"></span>
-        <span id="syncStatusText">Connecting…</span>
+        <span id="syncStatusText" aria-live="polite">Connecting…</span>
       </div>
       <div class="status-strip-right">
         <span id="lastSyncedText">—</span>
-        <button class="bell-btn" id="notifBellBtn" type="button" aria-label="Notifications">
+        <button class="bell-btn" id="notifBellBtn" type="button" aria-label="Notifications" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <span class="bell-dot" id="notifBellDot" hidden></span>
         </button>
@@ -144,7 +144,7 @@
               <button type="submit" class="save-btn" id="feedbackSendBtn">Send Feedback</button>
             </div>
           </form>
-          <p class="save-message" id="reviewStatusMsg"></p>
+          <p class="save-message" id="reviewStatusMsg" aria-live="polite"></p>
         </div>
       </div>
     </section>
@@ -290,9 +290,22 @@
         </div>
 
         <div class="invoice-actions">
-          <a id="invoiceDownloadBtn" href="#" target="_blank" rel="noopener noreferrer" class="file-open-btn">
+          <a id="invoiceDownloadBtn" href="#" target="_blank" rel="noopener noreferrer" class="file-open-btn" aria-disabled="true">
             Invoice Not Available
           </a>
+          <!-- Shown automatically when there is an amount remaining -->
+          <button id="payNowBtn" type="button" class="file-open-btn pay-now-btn" hidden>Pay Now</button>
+        </div>
+
+        <!-- Invoices sent from the owner panel (copied here by owner-sync.js) -->
+        <div class="invoice-block">
+          <p class="eyebrow">Invoices</p>
+          <div class="invoice-list" id="invoiceList"></div>
+        </div>
+
+        <div class="invoice-block">
+          <p class="eyebrow">Payment history</p>
+          <div class="invoice-list" id="paymentHistory"></div>
         </div>
       </section>
     </section>
@@ -309,10 +322,10 @@
         </div>
 
         <form class="chat-input-row" id="chatForm">
-          <input type="text" id="chatInput" placeholder="Write a message…" autocomplete="off" required />
+          <input type="text" id="chatInput" placeholder="Write a message…" autocomplete="off" aria-label="Message" required />
           <button type="submit" class="save-btn" id="chatSendBtn">Send</button>
         </form>
-        <p class="save-message" id="chatStatusMsg"></p>
+        <p class="save-message" id="chatStatusMsg" aria-live="polite"></p>
       </section>
 
       <section class="panel glass">
@@ -324,7 +337,7 @@
         <form id="requestForm" class="owner-form">
           <div class="form-grid">
             <div class="field">
-              <label>Request Type</label>
+              <label for="requestType">Request Type</label>
               <select id="requestType" required>
                 <option value="Revision Request">Revision Request</option>
                 <option value="Service Request">Service Request</option>
@@ -333,18 +346,18 @@
             </div>
 
             <div class="field">
-              <label>Subject</label>
+              <label for="requestSubject">Subject</label>
               <input type="text" id="requestSubject" placeholder="Enter subject" required />
             </div>
           </div>
 
           <div class="field">
-            <label>Message</label>
+            <label for="requestMessage">Message</label>
             <textarea id="requestMessage" rows="6" placeholder="Write your message here…" required></textarea>
           </div>
 
           <button type="submit" class="save-btn" id="requestSubmitBtn">Send Request</button>
-          <p id="requestStatusMsg" class="save-message"></p>
+          <p id="requestStatusMsg" class="save-message" aria-live="polite"></p>
         </form>
       </section>
     </section>
@@ -401,13 +414,13 @@
 
       <div class="satisfaction-body">
         <div class="star-row" id="starRow">
-          <button type="button" class="star-btn" data-value="1">★</button>
-          <button type="button" class="star-btn" data-value="2">★</button>
-          <button type="button" class="star-btn" data-value="3">★</button>
-          <button type="button" class="star-btn" data-value="4">★</button>
-          <button type="button" class="star-btn" data-value="5">★</button>
+          <button type="button" class="star-btn" data-value="1" aria-label="Rate 1 out of 5">★</button>
+          <button type="button" class="star-btn" data-value="2" aria-label="Rate 2 out of 5">★</button>
+          <button type="button" class="star-btn" data-value="3" aria-label="Rate 3 out of 5">★</button>
+          <button type="button" class="star-btn" data-value="4" aria-label="Rate 4 out of 5">★</button>
+          <button type="button" class="star-btn" data-value="5" aria-label="Rate 5 out of 5">★</button>
         </div>
-        <p class="save-message" id="satisfactionMsg">Tap a star to rate your experience so far.</p>
+        <p class="save-message" id="satisfactionMsg" aria-live="polite">Tap a star to rate your experience so far.</p>
       </div>
     </section>
 
@@ -431,13 +444,52 @@
       </div>
 
       <button id="linkGoogleBtn" type="button" class="save-btn">Link Google Login</button>
-      <p id="linkMessage" class="save-message"></p>
+      <p id="linkMessage" class="save-message" aria-live="polite"></p>
     </section>
 
   </main>
 
+  <!-- Payment popup -->
+  <div class="pay-modal" id="payModal" aria-hidden="true">
+    <div class="pay-modal-card" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
+      <button class="notif-close pay-close" id="payCloseBtn" type="button" aria-label="Close">&times;</button>
+
+      <p class="eyebrow">Payment</p>
+      <h3 id="payModalTitle">Pay <span id="payAmountText"></span></h3>
+      <p class="pay-note" id="payNoteText"></p>
+
+      <!-- UPI on phone: opens Paytm / PhonePe / GPay chooser -->
+      <div class="pay-pane" id="payPaneUpiMobile" hidden>
+        <a class="save-btn pay-primary" id="upiOpenBtn" href="#">Pay with UPI app</a>
+        <p class="pay-hint">Choose Paytm, PhonePe, Google Pay or any UPI app. The amount is already filled in.</p>
+      </div>
+
+      <!-- UPI on laptop: QR code -->
+      <div class="pay-pane" id="payPaneUpiDesktop" hidden>
+        <div class="pay-qr"><div id="payQr"></div></div>
+        <p class="pay-hint">Open any UPI app on your phone and scan this code.</p>
+      </div>
+
+      <!-- International clients -->
+      <div class="pay-pane" id="payPanePaypal" hidden>
+        <a class="save-btn pay-primary" id="paypalBtn" href="#" target="_blank" rel="noopener noreferrer">Pay with PayPal</a>
+        <p class="pay-hint">Pay with your PayPal balance or a card.</p>
+      </div>
+
+      <p class="pay-upiid" id="payUpiId" hidden></p>
+      <button type="button" class="save-btn ghost-btn pay-copy" id="copyUpiBtn" hidden>Copy UPI ID</button>
+
+      <form class="pay-confirm" id="paidForm">
+        <label for="paidRef">Already paid? Enter your transaction ID (UTR or PayPal ID)</label>
+        <input id="paidRef" type="text" placeholder="e.g. 412345678901" autocomplete="off" required />
+        <button type="submit" class="save-btn ghost-btn" id="paidSubmitBtn">I've paid</button>
+        <p class="save-message" id="paidMsg" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+
   <!-- Notification center drawer -->
-  <div class="notif-drawer" id="notifDrawer" aria-hidden="true">
+  <div class="notif-drawer" id="notifDrawer" role="dialog" aria-modal="true" aria-label="Notifications" aria-hidden="true">
     <div class="notif-drawer-head">
       <h3>Notifications</h3>
       <button id="notifCloseBtn" type="button" class="notif-close" aria-label="Close">&times;</button>
@@ -446,8 +498,10 @@
   </div>
   <div class="notif-overlay" id="notifOverlay"></div>
 
-  <button id="logoutBtn" class="sticky-help">Logout</button>
+  <button id="logoutBtn" class="sticky-help" type="button">Logout</button>
 
+  <!-- QR code library (used by the UPI popup on laptops) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script type="module" src="users.js"></script>
 </body>
 </html>
