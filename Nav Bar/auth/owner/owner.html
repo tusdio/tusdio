@@ -497,11 +497,7 @@
         <div id="leadsKanbanView" class="kanban" hidden></div>
       </section>
 
-      <!-- FOLLOW-UPS — now covers both leads (nextFollowUpAt) and existing
-           clients (a new nextFollowUpAt field you can set right here,
-           since clients never had a follow-up date field before). Leads
-           with no date set get their own bucket instead of disappearing
-           silently. -->
+      <!-- FOLLOW-UPS -->
       <section class="tab-panel" data-tab-panel="followups">
         <div class="panel-title-row">
           <div><p class="eyebrow">Sales</p><h2>Follow-ups</h2></div>
@@ -531,10 +527,7 @@
         <div id="followupsBoard"></div>
       </section>
 
-      <!-- CALENDAR — an aggregated agenda (not a full month/week/day grid yet)
-           pulling every real date already in the schema: client delivery
-           dates, client payment due dates, lead follow-ups and expected
-           close dates, and invoice due dates. -->
+      <!-- CALENDAR -->
       <section class="tab-panel" data-tab-panel="calendar">
         <div class="panel-title-row">
           <div><p class="eyebrow">Command Center</p><h2>Calendar</h2></div>
@@ -700,12 +693,7 @@
         <div id="teamList" class="clients-grid"></div>
       </section>
 
-      <!-- FINANCE OVERVIEW — reuses the same client.totalAmount/paidAmount
-           math already computed for the command-center KPIs, just framed as
-           a Finance-first view. A real invoices/transactions ledger,
-           expenses, and profitability are on the roadmap (see the
-           architecture notes) — this stays intentionally limited to what
-           the current schema can actually support without fabricating data. -->
+      <!-- FINANCE OVERVIEW -->
       <section class="tab-panel" data-tab-panel="financeOverview">
         <div class="panel-title-row">
           <div><p class="eyebrow">Finance</p><h2>Overview</h2></div>
@@ -714,11 +702,7 @@
         <div class="kpi-grid" id="financeKpiGrid"></div>
       </section>
 
-      <!-- INVOICES — now backed by a real `invoices` Firestore collection
-           (not just client.totalAmount/paidAmount). Create, edit status,
-           and delete invoices; marking one Paid also logs a matching
-           transaction and bumps the client's paidAmount so the two stay
-           in sync rather than becoming two disconnected sources of truth. -->
+      <!-- INVOICES -->
       <section class="tab-panel" data-tab-panel="invoices">
         <div class="panel-title-row">
           <div><p class="eyebrow">Finance</p><h2>Invoices</h2></div>
@@ -728,10 +712,7 @@
         <div id="invoicesList" class="clients-grid"></div>
       </section>
 
-      <!-- PAYMENTS — a real transaction ledger. Logging a payment here also
-           increments the linked client's paidAmount via Firestore
-           `increment`, so Overview / Finance Overview / Invoices all move
-           together instead of drifting apart. -->
+      <!-- PAYMENTS -->
       <section class="tab-panel" data-tab-panel="payments">
         <div class="panel-title-row">
           <div><p class="eyebrow">Finance</p><h2>Payments</h2></div>
@@ -799,10 +780,7 @@
         <div id="expensesList" class="clients-grid"></div>
       </section>
 
-      <!-- PROFITABILITY — Revenue (client.paidAmount) minus attributed
-           Expenses minus an estimated labor cost (logged hours × the
-           default hourly rate set in Settings). The hourly-rate estimate
-           is clearly labeled as an estimate, not an exact internal cost. -->
+      <!-- PROFITABILITY -->
       <section class="tab-panel" data-tab-panel="profitability">
         <div class="panel-title-row">
           <div><p class="eyebrow">Finance</p><h2>Profitability</h2></div>
@@ -916,9 +894,7 @@
         <div id="filesGrid" class="clients-grid"></div>
       </section>
 
-      <!-- REVIEWS — aggregates data already on the client doc (currentReview
-           + satisfaction rating). No new collection; a dedicated testimonial
-           library with publish/permission tracking is on the roadmap. -->
+      <!-- REVIEWS -->
       <section class="tab-panel" data-tab-panel="reviews">
         <div class="panel-title-row">
           <div><p class="eyebrow">Clients</p><h2>Reviews</h2></div>
@@ -935,7 +911,7 @@
         <div id="activityFeed" class="mini-list"></div>
       </section>
 
-      <!-- FREEBIE ACTIVITY (logins + downloads from the public Freebie page) -->
+      <!-- FREEBIE ACTIVITY -->
       <section class="tab-panel" data-tab-panel="freebieDownloads">
         <div class="panel-title-row">
           <div><p class="eyebrow">Freebie Page</p><h2>Freebie Activity</h2></div>
@@ -954,10 +930,7 @@
         <div id="freebieDownloadsList" class="clients-grid"></div>
       </section>
 
-      <!-- LEAD SOURCES — Growth-tab view of the same source performance
-           card shown inside Leads/CRM. renderLeadSourceAnalytics() in
-           owner.js writes to both containers so they never drift out of
-           sync with each other. -->
+      <!-- LEAD SOURCES -->
       <section class="tab-panel" data-tab-panel="leadSources">
         <div class="panel-title-row">
           <div><p class="eyebrow">Growth</p><h2>Lead Sources</h2></div>
@@ -966,11 +939,7 @@
         <div id="leadSourceAnalyticsGrowth" class="clients-grid"></div>
       </section>
 
-      <!-- WEBSITE INTELLIGENCE — combines two real, already-flowing data
-           sources (freebie logins + freebie downloads, which genuinely are
-           "who logged in / downloaded something") with the `analytics_events`
-           reader for full page/session tracking, which stays empty until a
-           tracking snippet is added to the public site. -->
+      <!-- WEBSITE INTELLIGENCE -->
       <section class="tab-panel" data-tab-panel="websiteIntelligence">
         <div class="panel-title-row">
           <div><p class="eyebrow">Growth</p><h2>Website Intelligence</h2></div>
@@ -994,8 +963,7 @@
         <div id="websiteIntelList" class="mini-list"></div>
       </section>
 
-      <!-- REFERRALS — real data, driven by a "Referred By" field on each
-           client (added to the client editor drawer below). -->
+      <!-- REFERRALS -->
       <section class="tab-panel" data-tab-panel="referrals">
         <div class="panel-title-row">
           <div><p class="eyebrow">Growth</p><h2>Referrals</h2></div>
@@ -1004,9 +972,7 @@
         <div id="referralsList" class="clients-grid"></div>
       </section>
 
-      <!-- CONVERSION ANALYTICS — a real funnel computed from the leads
-           collection. Filterable by source, and each stage expands to show
-           exactly which leads are in it — click through to open one. -->
+      <!-- CONVERSION ANALYTICS -->
       <section class="tab-panel" data-tab-panel="conversionAnalytics">
         <div class="panel-title-row">
           <div><p class="eyebrow">Growth</p><h2>Conversion Analytics</h2></div>
@@ -1090,7 +1056,7 @@
     </main>
   </div>
 
-  <!-- Mobile-only bottom tab bar — this is the primary navigation on phones, not a squeezed sidebar -->
+  <!-- Mobile-only bottom tab bar -->
   <nav class="mobile-tabbar" id="mobileTabbar">
     <button class="mtab-link is-active" data-tab="overview" type="button">
       <span class="mtab-ico">🏠</span><span class="mtab-label">Home</span>
@@ -1322,11 +1288,7 @@
     </div>
   </aside>
 
-  <!-- Lead editor drawer — same visual system (.editor-overlay / .editor-drawer) as the
-       client drawer above, so it inherits the responsive drawer/dialog/bottom-sheet
-       behaviour already defined in owner.css for free. Kept as a separate drawer
-       rather than reused, because a lead and a client are different records with
-       different fields — merging them would make both forms harder to read. -->
+  <!-- Lead editor drawer -->
   <div class="editor-overlay" id="leadEditorOverlay"></div>
   <aside class="editor-drawer" id="leadEditorDrawer">
     <div class="editor-drawer-head">
@@ -1516,7 +1478,7 @@
             <label>Client</label>
             <select id="invoiceClient" required></select>
           </div>
-          <div class="field"><label>Invoice Number</label><input type="text" id="invoiceNumber" placeholder="INV-1042" /></div>
+          <div class="field"><label>Invoice Number</label><input type="text" id="invoiceNumber" placeholder="INV-1042 (auto if blank)" /></div>
           <div class="field"><label>Amount (₹)</label><input type="number" id="invoiceAmount" min="0" required /></div>
           <div class="field"><label>Due Date</label><input type="date" id="invoiceDueDate" /></div>
           <div class="field">
@@ -1527,7 +1489,7 @@
           </div>
           <div class="field"><label>Notes</label><input type="text" id="invoiceNotes" /></div>
         </div>
-        <p class="field-hint">Marking an invoice "Paid" also logs a matching payment and adds the amount to this client's Paid total.</p>
+        <p class="field-hint">Saving an invoice sends it to the client's dashboard automatically. Marking it "Paid" also logs a matching payment and adds the amount to this client's Paid total.</p>
         <div class="owner-actions">
           <button type="submit" class="save-btn">Save Invoice</button>
           <button type="button" id="deleteInvoiceBtn" class="btn-danger">Delete</button>
@@ -1538,5 +1500,7 @@
   </aside>
 
   <script type="module" src="owner.js"></script>
+  <!-- Companion module: live sign-ins, invoices → client, payment confirmation -->
+  <script type="module" src="owner-sync.js"></script>
 </body>
 </html>
