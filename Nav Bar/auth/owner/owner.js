@@ -1028,11 +1028,18 @@ ownerForm?.addEventListener("submit", async (e) => {
     return;
   }
 
-  const existingId = clientIdInput?.value;
+  let existingId = clientIdInput?.value;
+  if (!existingId) {
+    const dup = resolveClientByEmail(payload.email);
+    if (dup) { existingId = dup.id; if (clientIdInput) clientIdInput.value = dup.id; }
+  }
 
   try {
     if (existingId) {
       const previous = clientsCache.find((c) => c.id === existingId) || {};
+      payload.notifications = payload.notifications.map((line) =>
+        (previous.notifications || []).find((n) => n && typeof n === "object" && n.text === line) || line
+      );
       const autoNotes = diffAndBuildAutoNotifications(previous, payload);
       if (autoNotes.length) {
         payload.notifications = [...payload.notifications, ...autoNotes];
@@ -3482,7 +3489,7 @@ invoiceForm?.addEventListener("submit", async (e) => {
   const payload = {
     clientId,
     clientName: client.name,
-    number: invoiceNumberInput?.value.trim() || "",
+    number: invoiceNumberInput?.value.trim() || previous?.number || `INV-${Date.now().toString().slice(-6)}`,
     amount: Number(invoiceAmountInput?.value) || 0,
     dueDate: invoiceDueDateInput?.value || "",
     status: newStatus,
@@ -3543,6 +3550,9 @@ deleteInvoiceBtn?.addEventListener("click", async () => {
    TIME TRACKING
 ============================================================ */
 function populateClientSelects() {
+  const keepIds = ["timeLogClient","quickFileClient","paymentClient","contractClient","invoiceClient","expenseClient","referredBy","leadReferredBy","proposalRef"];
+  const kept = Object.fromEntries(keepIds.map((id) => [id, document.getElementById(id)?.value || ""]));
+
   const active = clientsCache.filter((c) => c.access !== "disabled");
   const optionsHtml = `<option value="" disabled selected>Select client…</option>` +
     active.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
@@ -3581,6 +3591,11 @@ function populateClientSelects() {
       `<optgroup label="Leads">${openLeads.map((l) => `<option value="lead:${l.id}">${escapeHtml(l.name || l.company || "Lead")}</option>`).join("") || "<option disabled>No open leads</option>"}</optgroup>` +
       `<optgroup label="Clients">${active.map((c) => `<option value="client:${c.id}">${escapeHtml(c.name)}</option>`).join("") || "<option disabled>No clients</option>"}</optgroup>`;
   }
+
+  keepIds.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && kept[id] && [...el.options].some((o) => o.value === kept[id])) el.value = kept[id];
+  });
 }
 
 timeLogForm?.addEventListener("submit", async (e) => {
@@ -5045,3 +5060,18 @@ onAuthStateChanged(auth, async (user) => {
   applyRolePermissionsToNav();
   switchTab("overview");
 });
+
+/* ============================================================
+   HOOKS FOR owner-sync.js
+============================================================ */
+window.__tusdioOpenClient = (id) => { switchTab("clients"); openClientDrawer(id); };
+
+window.__tusdioRefresh = async (what = "all") => {
+  const jobs = [];
+  if (what === "clients" || what === "all") jobs.push(loadClients());
+  if (what === "requests" || what === "all") jobs.push(loadRequests());
+  if (what === "leads" || what === "all") jobs.push(loadLeads());
+  if (what === "logins" || what === "all") jobs.push(loadFreebieLogins());
+  if (what === "all") jobs.push(loadInvoices(), loadTransactions());
+  await Promise.all(jobs);
+};
