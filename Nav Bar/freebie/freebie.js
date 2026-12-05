@@ -16,10 +16,9 @@ import {
 
 
 /* =========================================================
-   NAVBAR — identical to the About page's nav script
+   NAVBAR
    ========================================================= */
 
-// Nav toggle
 const menuToggle = document.querySelector(".menu-toggle");
 const nav = document.querySelector("header nav");
 
@@ -31,7 +30,6 @@ if (menuToggle && nav) {
     });
 }
 
-// Navbar user state
 const navUserArea = document.getElementById("navUserArea");
 const OWNER_EMAIL = "bittukhantusharkhan@gmail.com";
 
@@ -41,14 +39,11 @@ onAuthStateChanged(auth, (user) => {
     if (user) {
         const name = user.displayName || (user.email ? user.email.split("@")[0] : "User");
         const isOwner = (user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
-
-        const dashboardLink = isOwner
-            ? "../auth/owner/owner.html"
-            : "../auth/users.html";
+        const dashboardLink = isOwner ? "../auth/owner/owner.html" : "../auth/users.html";
 
         navUserArea.innerHTML = `
       <div class="nav-user-box">
-        <span class="nav-user-name">${name}</span>
+        <span class="nav-user-name">${escapeHTML(name)}</span>
         <a href="${dashboardLink}" class="nav-user-btn">Dashboard</a>
         <button id="logoutNavBtn" class="nav-user-btn" type="button">Logout</button>
       </div>
@@ -66,35 +61,49 @@ onAuthStateChanged(auth, (user) => {
             });
         }
     } else {
-        navUserArea.innerHTML = `
-      <a href="../auth/login.html">Login</a>
-    `;
+        navUserArea.innerHTML = `<a href="../auth/login.html">Login</a>`;
     }
 });
 
 
 /* =========================================================
-   FREEBIE-PAGE LOGIN LOG
-   Records that a signed-in user was seen on the public
-   Freebie page, so the owner dashboard can show "who logged
-   in from the freebie page" as its own list. Logged once per
-   browser session (not on every reload) via sessionStorage.
+   ANALYTICS — Google Analytics only
+   ---------------------------------------------------------
+   Browsing events (filters, searches, likes, saves, shares,
+   scroll depth, session time...) go to Google Analytics via
+   gtag. They are NOT written to Firestore: your Firestore
+   rules don't allow those collections, and logging every
+   click would cost writes and track anonymous visitors.
+   Firestore is used only for logins + downloads (below).
+   ========================================================= */
 
-   FIX: the session flag is now scoped per-user
-   ("tusdioFreebieLoginLogged_<uid>") instead of one shared
-   global key. Previously, if User A logged in and then User B
-   logged in later in the *same* browser tab/session (e.g. a
-   shared or public computer), B's login would silently never
-   get recorded — A's flag was already set, so the early-return
-   above skipped B entirely. Scoping the flag to each uid means
-   every distinct signed-in user gets logged once per session,
-   regardless of who else used that browser before them.
+function logEvent(name, extra = {}) {
+    if (window.gtag) window.gtag("event", name, extra);
+}
+
+function logCategoryFilter(category) { logEvent("freebie_category_filter", { category }); }
+
+function logSearchQuery(query, resultsCount) {
+    if (!query.trim()) return;
+    logEvent("freebie_search", { query: query.trim(), resultsCount });
+}
+
+function logLoadMore(category, newVisibleCount) { logEvent("freebie_load_more", { category, newVisibleCount }); }
+function logShare(freebieTitle, channel) { logEvent("freebie_share", { freebieTitle, channel }); }
+function logLikeToggle(freebieTitle, liked) { logEvent("freebie_like", { freebieTitle, liked }); }
+function logSaveToggle(freebieTitle, saved) { logEvent("freebie_save", { freebieTitle, saved }); }
+function logOutboundClick(freebieTitle, url) { logEvent("freebie_outbound_click", { freebieTitle, url }); }
+function logScrollDepth(percent) { logEvent("freebie_scroll_depth", { percent }); }
+function logSessionEnd(seconds) { logEvent("freebie_session_time", { seconds }); }
+
+
+/* =========================================================
+   FREEBIE-PAGE LOGIN LOG (Firestore — allowed by rules)
    ========================================================= */
 
 const FREEBIE_LOGIN_SESSION_PREFIX = "tusdioFreebieLoginLogged_";
 
 async function logFreebieLogin(user) {
-
     if (!user) return;
 
     const flagKey = FREEBIE_LOGIN_SESSION_PREFIX + user.uid;
@@ -111,20 +120,14 @@ async function logFreebieLogin(user) {
     } catch (error) {
         console.error("Failed to log freebie page login:", error);
     }
-
 }
 
 
 /* =========================================================
-   FREEBIE-PAGE DOWNLOAD LOG
-   Records every time a signed-in user actually taps
-   "Get this resource" on a freebie, so the owner dashboard
-   can show real download activity (not just page logins),
-   per resource, in its own "freebie_downloads" collection.
+   FREEBIE-PAGE DOWNLOAD LOG (Firestore — allowed by rules)
    ========================================================= */
 
 async function logFreebieDownload(user, freebie) {
-
     if (!user || !freebie) return;
 
     try {
@@ -140,12 +143,48 @@ async function logFreebieDownload(user, freebie) {
     } catch (error) {
         console.error("Failed to log freebie download:", error);
     }
-
 }
 
 
 /* =========================================================
-   DOWNLOAD GATE — require login before downloading a freebie
+   FUZZY SEARCH (typo tolerance)
+   ========================================================= */
+
+function levenshtein(a, b) {
+    const m = a.length, n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+
+    const dp = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+    for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+            dp[i][j] = a[i - 1] === b[j - 1]
+                ? dp[i - 1][j - 1]
+                : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+        }
+    }
+    return dp[m][n];
+}
+
+function matchesFuzzy(text, query) {
+    if (!query) return true;
+    if (text.includes(query)) return true;
+
+    const words = text.split(/\s+/);
+    const qWords = query.split(/\s+/);
+
+    return qWords.every(qw => {
+        if (qw.length < 3) return words.some(w => w.startsWith(qw));
+        const maxDist = qw.length <= 5 ? 1 : 2;
+        return words.some(w => levenshtein(w, qw) <= maxDist || w.includes(qw));
+    });
+}
+
+
+/* =========================================================
+   DOWNLOAD GATE
    ========================================================= */
 
 let currentUser = null;
@@ -157,7 +196,6 @@ onAuthStateChanged(auth, (user) => {
 });
 
 function updateDownloadGateUI() {
-
     const btn = getElement("downloadButton");
     const hint = getElement("downloadLoginHint");
     const label = btn ? btn.querySelector(".download-btn-label") : null;
@@ -167,23 +205,18 @@ function updateDownloadGateUI() {
     const target = btn.dataset.target || "#";
 
     if (currentUser) {
-
         btn.classList.remove("locked");
         btn.href = target;
         btn.target = "_blank";
         if (label) label.textContent = "Get this resource";
         if (hint) hint.classList.remove("visible");
-
     } else {
-
         btn.classList.add("locked");
         btn.href = "#";
         btn.removeAttribute("target");
         if (label) label.textContent = "Login to download";
         if (hint) hint.classList.add("visible");
-
     }
-
 }
 
 function getLoginRedirectUrl() {
@@ -192,17 +225,15 @@ function getLoginRedirectUrl() {
 }
 
 function setupDownloadGate() {
-
     const btn = getElement("downloadButton");
     const loginLink = getElement("downloadLoginLink");
 
     if (btn) {
         btn.addEventListener("click", (event) => {
-
             if (currentUser) {
-                // signed in — log the download, then let the link open normally
                 if (currentIndex !== null && freebies[currentIndex]) {
                     logFreebieDownload(currentUser, freebies[currentIndex]);
+                    logOutboundClick(freebies[currentIndex].title, freebies[currentIndex].download);
                 }
                 return;
             }
@@ -210,7 +241,6 @@ function setupDownloadGate() {
             event.preventDefault();
             showToast("Login to download this resource");
             window.location.href = getLoginRedirectUrl();
-
         });
     }
 
@@ -220,12 +250,17 @@ function setupDownloadGate() {
             window.location.href = getLoginRedirectUrl();
         });
     }
-
 }
 
 
 /* =========================================================
    FREEBIES DATABASE
+   ---------------------------------------------------------
+   !! ADD NEW FREEBIES AT THE VERY END OF THIS ARRAY ONLY !!
+   The array position (index) is the ID used by share links,
+   likes, saves and "recently viewed". Inserting or deleting
+   in the middle breaks all of those for existing visitors.
+   After adding, run:  node generate-share-pages.js
    ========================================================= */
 
 const freebies = [
@@ -238,7 +273,8 @@ const freebies = [
     { title: "Free Sign on Corporate Building Mockup", img: "https://mrmockup.com/wp-content/uploads/2023/02/Mr.Mockup-01-Sign-on-Corporate-Building-Mockup-600x400.jpg", extraImg: "", tags: ["Signs"], download: "https://mrmockup.com/sign-on-corporate-building-mockup/" },
     { title: "Free Containers Mockup", img: "https://mrmockup.com/wp-content/uploads/2022/12/Mr.Mockup-01-Containers-Mockup-600x400.jpg", extraImg: "", tags: ["Signs"], download: "https://mrmockup.com/containers-mockup/" },
     { title: "Free Front Wall Mockup", img: "https://mrmockup.com/wp-content/uploads/2022/09/Mr.Mockup-01-Front-Wall-Mockup-600x400.jpg", extraImg: "", tags: ["Signs"], download: "https://mrmockup.com/front-wall-mockup/" },
-    { title: "Free Acrylic Cube Lightbox Mockup", img: "https://unblast.com/wp-content/uploads/2021/11/Acrylic-Cube-Lightbox-Mockup-1024x768.jpg", extraImg: "https://unblast.com/wp-content/uploads/2021/11/Acrylic-Cube-Lightbox-Mockup-2-1024x768.jpg", tags: ["Signs"], download: "https://mrmockup.com/free-banner-awning-mockup/" },
+    // FIXED: download link now points to the unblast page (was a mrmockup banner-awning link). VERIFY this URL opens the right mockup.
+    { title: "Free Acrylic Cube Lightbox Mockup", img: "https://unblast.com/wp-content/uploads/2021/11/Acrylic-Cube-Lightbox-Mockup-1024x768.jpg", extraImg: "https://unblast.com/wp-content/uploads/2021/11/Acrylic-Cube-Lightbox-Mockup-2-1024x768.jpg", tags: ["Signs"], download: "https://unblast.com/free-acrylic-cube-lightbox-mockup-psd/" },
     { title: "Free Realistic Window Signage Mockup", img: "https://unblast.com/wp-content/uploads/2019/06/Window-Signage-Mockup-1024x709.jpg", extraImg: "https://unblast.com/wp-content/uploads/2019/06/Window-Signage-Mockup-2-1024x709.jpg", tags: ["Signs"], download: "https://unblast.com/free-realistic-window-signage-mockup-psd/" },
     { title: "Free Storefront Board Mockup", img: "https://unblast.com/wp-content/uploads/2020/02/Storefront-Board-Mockup-1024x768.jpg", extraImg: "https://unblast.com/wp-content/uploads/2020/02/Storefront-Board-Mockup-2-1024x768.jpg", tags: ["Signs"], download: "https://unblast.com/free-storefront-board-mockup-psd/" },
     { title: "Free Building 3D Logo Signage Mockup", img: "https://unblast.com/wp-content/uploads/2023/05/Building-3D-Logo-Signage-Mockup-1024x932.jpg", extraImg: "https://unblast.com/wp-content/uploads/2023/05/Building-3D-Logo-Signage-Mockup-2-1024x768.jpg", tags: ["Signs"], download: "https://unblast.com/building-3d-logo-signage-mockup-psd/" },
@@ -294,6 +330,7 @@ const freebies = [
     { title: "Free Outdoor Billboard Mockup", img: "https://ls-graphics-directus-direct.b-cdn.net/assets/38fbf41d-c59c-4f89-bc76-fc7a6f78c652?width=1700&format=webp&quality=90", extraImg: "", tags: ["BillBoards"], download: "https://www.ls.graphics/assets/free-billboard-mockup" },
     { title: "Free Metal Billboard Mockup", img: "https://cdn.cosmos.so/8f5024ea-2a18-401d-85cf-aa13fed0fa8b?format=webp", extraImg: "", tags: ["BillBoards"], download: "https://www.mockupcloud.com/free/metal-billboard-mockup" },
     { title: "Free Digital Screen Advertising Mockup", img: "https://cdn.cosmos.so/bd6218ce-5df7-4255-9f0b-ac475acf6692?format=webp&w=2048", extraImg: "", tags: ["BillBoards"], download: "https://www.mockupcloud.com/free/digital-screen-advertising-mockup" },
+    // TODO: img below is a PAGE url, not an image url -> card shows the fallback tile. Replace with a real .jpg/.webp link.
     { title: "Free Display Screen Mockup", img: "https://www.mockupcloud.com/free/display-screen-mockup-free-sample", extraImg: "", tags: ["BillBoards"], download: "https://www.mockupcloud.com/free/display-screen-mockup-free-sample" },
 
     /* COSMETICS */
@@ -305,10 +342,44 @@ const freebies = [
     { title: "Free In Hand Product Box Mockup", img: "https://unblast.com/wp-content/uploads/2023/05/In-Hand-Product-Box-Mockup-.jpg", extraImg: "https://unblast.com/wp-content/uploads/2023/05/In-Hand-Product-Box-Mockup-2-1092x1536.jpg", tags: ["Cosmetics"], download: "https://unblast.com/in-hand-product-box-mockup-psd/" },
     { title: "Free Dispenser Bottle Mockup", img: "https://unblast.com/wp-content/uploads/2021/06/Dispenser-Bottle-Mockup-1024x768.jpg", extraImg: "https://unblast.com/wp-content/uploads/2021/06/Dispenser-Bottle-Mockup-2-1024x768.jpg", tags: ["Cosmetics"], download: "https://unblast.com/free-dispenser-bottle-mockup-psd/" },
     { title: "Free Bottle & Tube Cosmetic Mockup", img: "https://mockuptree.com/wp-content/uploads/edd/2022/05/Free_Bottle_and_Tube_Mockup.jpg", extraImg: "", tags: ["Cosmetics"], download: "https://mockuptree.com/free/bottle-tube-cosmetic-mockup/" },
+    // TODO: img below is a PAGE url, not an image url -> fallback tile. Replace with a real image link.
     { title: "Free Stylish Cream Tube Mockup", img: "https://www.ls.graphics/assets/free-stylish-cream-tube-mockup", extraImg: "", tags: ["Cosmetics"], download: "https://www.ls.graphics/assets/free-stylish-cream-tube-mockup" },
+    // TODO: img below is a PAGE url, not an image url -> fallback tile. Replace with a real image link.
     { title: "Free Kaolin Cosmetic Scene Mockup", img: "https://www.ls.graphics/assets/kaolin-scene-04", extraImg: "", tags: ["Cosmetics"], download: "https://www.ls.graphics/assets/kaolin-scene-04" }
 
+    // ADD NEW FREEBIES BELOW THIS LINE (after adding a comma to the entry above)
+
 ];
+
+
+/* =========================================================
+   SEO: inject ItemList JSON-LD from live data
+   ========================================================= */
+
+function injectItemListSchema() {
+    const itemListElement = freebies.slice(0, 40).map((item, i) => ({
+        "@type": "ListItem",
+        "position": i + 1,
+        "name": item.title,
+        "url": buildShareUrl(freebies.indexOf(item))
+    }));
+
+    const schema = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": "Free Mockups & High-Quality Design Resources",
+        "description": "A curated collection of free high-quality mockups for posters, billboards, signage, magazines and cosmetics.",
+        "mainEntity": {
+            "@type": "ItemList",
+            "itemListElement": itemListElement
+        }
+    };
+
+    const script = document.createElement("script");
+    script.type = "application/ld+json";
+    script.textContent = JSON.stringify(schema);
+    document.head.appendChild(script);
+}
 
 
 /* =========================================================
@@ -316,7 +387,6 @@ const freebies = [
    ========================================================= */
 
 function createDescription(item) {
-
     const category = item.tags && item.tags.length ? item.tags[0] : "design";
 
     return `Explore this free ${category.toLowerCase()} resource and use it to present your creative work in a more realistic and professional way.
@@ -328,27 +398,16 @@ This resource is sourced from the original creator, and TUSDIO is simply guiding
 Want to bring your ideas to life?
 
 Contact TUSDIO and let's make your story live.`;
-
 }
 
 
 /* =========================================================
    SHARE URL BUILDER
-   NOTE: This is the ONLY function changed from the original file.
-   It now points to a server-renderable path (/freebie/share?fid=N)
-   instead of the SPA hash (#freebie-N), because link-preview bots
-   (WhatsApp, Twitter, Facebook, etc.) never read anything after "#".
-   Pair this with a Cloud Function (or equivalent) that serves
-   per-item Open Graph tags at that path, then redirects real
-   visitors into the app via the hash as before.
    ========================================================= */
 
 const SHARE_BASE_URL = "https://tusdio.online/freebie/share";
 
 function buildShareUrl(index) {
-    // Path-based, not a query param — GitHub Pages serves files by
-    // path (freebie/share/<index>/index.html), it can't read query
-    // strings server-side to decide what to return.
     return `${SHARE_BASE_URL}/${index}/`;
 }
 
@@ -362,6 +421,12 @@ let currentSearch = "";
 let currentIndex = null;
 let showSavedOnly = false;
 let searchDebounce = null;
+let currentSort = "default";
+let currentView = "grid";
+
+const PAGE_SIZE = 12;
+let visibleCount = PAGE_SIZE;
+let lastFilteredList = [];
 
 
 /* =========================================================
@@ -370,7 +435,10 @@ let searchDebounce = null;
 
 const STORAGE_KEYS = {
     liked: "tusdioLikedFreebies",
-    saved: "tusdioSavedFreebies"
+    saved: "tusdioSavedFreebies",
+    recent: "tusdioRecentFreebies",
+    sort: "tusdioSortPref",
+    view: "tusdioViewPref"
 };
 
 function getStoredArray(key) {
@@ -383,16 +451,11 @@ function getStoredArray(key) {
 }
 
 function setStoredArray(key, array) {
-    localStorage.setItem(key, JSON.stringify(array));
+    try { localStorage.setItem(key, JSON.stringify(array)); } catch { /* storage full / blocked */ }
 }
 
-function isLiked(index) {
-    return getStoredArray(STORAGE_KEYS.liked).includes(String(index));
-}
-
-function isSaved(index) {
-    return getStoredArray(STORAGE_KEYS.saved).includes(String(index));
-}
+function isLiked(index) { return getStoredArray(STORAGE_KEYS.liked).includes(String(index)); }
+function isSaved(index) { return getStoredArray(STORAGE_KEYS.saved).includes(String(index)); }
 
 
 /* =========================================================
@@ -414,14 +477,12 @@ function escapeHTML(value) {
    ========================================================= */
 
 function showToast(message) {
-
     const container = document.getElementById("toastContainer");
     if (!container) return;
 
     const toast = document.createElement("div");
     toast.className = "toast";
     toast.textContent = message;
-
     container.appendChild(toast);
 
     requestAnimationFrame(() => toast.classList.add("show"));
@@ -430,7 +491,6 @@ function showToast(message) {
         toast.classList.remove("show");
         setTimeout(() => toast.remove(), 300);
     }, 2200);
-
 }
 
 
@@ -439,33 +499,24 @@ function showToast(message) {
    ========================================================= */
 
 function imageFallback(img) {
-
     img.addEventListener("load", () => img.classList.add("loaded"));
 
     img.onerror = function () {
-
         this.onerror = null;
-
         this.src =
             "data:image/svg+xml;charset=UTF-8," +
             encodeURIComponent(`
                 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
-                    <rect width="1200" height="800" fill="#111"/>
+                    <rect width="1200" height="800" fill="#f0f0f0"/>
                     <text x="600" y="400" text-anchor="middle" dominant-baseline="middle"
-                          fill="#777" font-size="34" font-family="Arial">TUSDIO FREEBIE</text>
+                          fill="#999" font-size="34" font-family="Arial">TUSDIO FREEBIE</text>
                 </svg>
             `);
-
         this.classList.add("loaded");
-
     };
-
 }
 
-
-function getElement(id) {
-    return document.getElementById(id);
-}
+function getElement(id) { return document.getElementById(id); }
 
 
 /* =========================================================
@@ -473,16 +524,95 @@ function getElement(id) {
    ========================================================= */
 
 function renderSkeleton(container, count = 6) {
-
     container.innerHTML = "";
-
     for (let i = 0; i < count; i++) {
         const sk = document.createElement("div");
         sk.className = "freebie-skeleton";
         sk.innerHTML = `<div class="sk-image"></div><div class="sk-line"></div>`;
         container.appendChild(sk);
     }
+}
 
+
+/* =========================================================
+   CARD BUILDER (shared by grid + similar)
+   ========================================================= */
+
+function buildCard(item, index, extraClass = "") {
+    const card = document.createElement("article");
+
+    card.className = `freebie ${extraClass}`.trim();
+    card.dataset.id = index;
+    card.dataset.tags = item.tags.join(",");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `View ${item.title}`);
+
+    const liked = isLiked(index);
+    const saved = isSaved(index);
+
+    card.innerHTML = `
+        <div class="freebie-image-wrap">
+            <img src="${escapeHTML(item.img)}" alt="${escapeHTML(item.title)}" loading="lazy">
+            <div class="freebie-card-overlay"><span class="freebie-view">View</span></div>
+            <div class="freebie-card-actions">
+                <button type="button" class="freebie-action like-action ${liked ? "liked" : ""}"
+                    data-action="like" data-id="${index}" aria-label="${liked ? "Unlike" : "Like"} ${escapeHTML(item.title)}">
+                    ${liked ? "♥" : "♡"}
+                </button>
+                <button type="button" class="freebie-action save-action ${saved ? "saved" : ""}"
+                    data-action="save" data-id="${index}" aria-label="${saved ? "Remove from saved" : "Save"} ${escapeHTML(item.title)}">
+                    ${saved ? "✓" : "＋"}
+                </button>
+            </div>
+        </div>
+        <div class="freebie-content">
+            <h3>${escapeHTML(item.title)}</h3>
+            <div class="freebie-meta">
+                <span>FREE</span>
+                <span>${escapeHTML(item.tags[0] || "Freebie")}</span>
+            </div>
+        </div>
+    `;
+
+    const image = card.querySelector("img");
+    if (image) imageFallback(image);
+
+    card.addEventListener("click", (event) => {
+        if (event.target.closest(".freebie-action")) return;
+        openFreebieDetails(index);
+    });
+
+    card.addEventListener("keydown", (event) => {
+        if ((event.key === "Enter" || event.key === " ") && !event.target.closest(".freebie-action")) {
+            event.preventDefault();
+            openFreebieDetails(index);
+        }
+    });
+
+    return card;
+}
+
+
+/* =========================================================
+   SORTING
+   ========================================================= */
+
+function sortFreebies(list) {
+    const arr = [...list];
+
+    switch (currentSort) {
+        case "az":
+            return arr.sort((a, b) => a.item.title.localeCompare(b.item.title));
+        case "za":
+            return arr.sort((a, b) => b.item.title.localeCompare(a.item.title));
+        case "category":
+            return arr.sort((a, b) => (a.item.tags[0] || "").localeCompare(b.item.tags[0] || ""));
+        case "newest":
+            return arr.sort((a, b) => b.index - a.index);
+        default:
+            return arr;
+    }
 }
 
 
@@ -490,37 +620,41 @@ function renderSkeleton(container, count = 6) {
    LOAD FREEBIES
    ========================================================= */
 
-function loadFreebies(filterTag = currentFilter, searchTerm = currentSearch) {
-
+function loadFreebies(filterTag = currentFilter, searchTerm = currentSearch, resetPage = true) {
     const container = getElement("freebiesContainer");
     if (!container) return;
 
+    const filterChanged = filterTag !== currentFilter || searchTerm !== currentSearch;
     currentFilter = filterTag;
     currentSearch = searchTerm;
 
+    if (resetPage && filterChanged) visibleCount = PAGE_SIZE;
+
     const query = searchTerm.trim().toLowerCase();
 
-    const filtered = freebies.filter((item, index) => {
+    let filtered = freebies
+        .map((item, index) => ({ item, index }))
+        .filter(({ item, index }) => {
+            if (showSavedOnly && !isSaved(index)) return false;
 
-        if (showSavedOnly && !isSaved(index)) return false;
+            const matchesCategory =
+                showSavedOnly ||
+                filterTag === "all" ||
+                item.tags.includes(filterTag);
 
-        const matchesCategory =
-            showSavedOnly ||
-            filterTag === "all" ||
-            item.tags.includes(filterTag);
+            const searchableText = [item.title, ...(item.tags || [])].join(" ").toLowerCase();
+            const matchesSearch = !query || matchesFuzzy(searchableText, query);
 
-        const searchableText = [item.title, ...(item.tags || [])].join(" ").toLowerCase();
-        const matchesSearch = !query || searchableText.includes(query);
+            return matchesCategory && matchesSearch;
+        });
 
-        return matchesCategory && matchesSearch;
-
-    });
+    filtered = sortFreebies(filtered);
+    lastFilteredList = filtered;
 
     container.innerHTML = "";
     updateResultsCount(filtered.length);
 
     if (!filtered.length) {
-
         container.innerHTML = `
             <div class="freebie-empty">
                 <div class="freebie-empty-icon">×</div>
@@ -529,74 +663,43 @@ function loadFreebies(filterTag = currentFilter, searchTerm = currentSearch) {
                 <button type="button" id="resetFiltersBtn">${showSavedOnly ? "Browse all resources" : "Reset filters"}</button>
             </div>
         `;
-
         const resetBtn = getElement("resetFiltersBtn");
         if (resetBtn) resetBtn.addEventListener("click", resetFreebieFilters);
-
+        renderLoadMore(0, 0);
         return;
-
     }
 
-    filtered.forEach((item) => {
-
-        const index = freebies.indexOf(item);
-        const card = document.createElement("article");
-
-        card.className = "freebie";
-        card.dataset.id = index;
-        card.dataset.tags = item.tags.join(",");
-        card.setAttribute("tabindex", "0");
-        card.setAttribute("role", "button");
-        card.setAttribute("aria-label", `View ${item.title}`);
-
-        const liked = isLiked(index);
-        const saved = isSaved(index);
-
-        card.innerHTML = `
-            <div class="freebie-image-wrap">
-                <img src="${escapeHTML(item.img)}" alt="${escapeHTML(item.title)}" loading="lazy">
-                <div class="freebie-card-overlay">
-                    <span class="freebie-view">View</span>
-                </div>
-                <div class="freebie-card-actions">
-                    <button type="button" class="freebie-action like-action ${liked ? "liked" : ""}"
-                        data-action="like" data-id="${index}" aria-label="${liked ? "Unlike" : "Like"} ${escapeHTML(item.title)}">
-                        ${liked ? "♥" : "♡"}
-                    </button>
-                    <button type="button" class="freebie-action save-action ${saved ? "saved" : ""}"
-                        data-action="save" data-id="${index}" aria-label="${saved ? "Remove from saved" : "Save"} ${escapeHTML(item.title)}">
-                        ${saved ? "✓" : "＋"}
-                    </button>
-                </div>
-            </div>
-            <div class="freebie-content">
-                <h3>${escapeHTML(item.title)}</h3>
-                <div class="freebie-meta">
-                    <span>FREE</span>
-                    <span>${escapeHTML(item.tags[0] || "Freebie")}</span>
-                </div>
-            </div>
-        `;
-
-        const image = card.querySelector("img");
-        if (image) imageFallback(image);
-
-        card.addEventListener("click", (event) => {
-            if (event.target.closest(".freebie-action")) return;
-            openFreebieDetails(index);
-        });
-
-        card.addEventListener("keydown", (event) => {
-            if ((event.key === "Enter" || event.key === " ") && !event.target.closest(".freebie-action")) {
-                event.preventDefault();
-                openFreebieDetails(index);
-            }
-        });
-
-        container.appendChild(card);
-
+    const visible = filtered.slice(0, visibleCount);
+    visible.forEach(({ item, index }) => {
+        container.appendChild(buildCard(item, index));
     });
 
+    renderLoadMore(visible.length, filtered.length);
+}
+
+function renderLoadMore(shownCount, totalCount) {
+    const wrap = getElement("loadMoreWrap");
+    const caption = getElement("loadMoreCaption");
+    if (!wrap) return;
+
+    if (shownCount >= totalCount || totalCount === 0) {
+        wrap.hidden = true;
+        return;
+    }
+
+    wrap.hidden = false;
+    if (caption) caption.textContent = `Showing ${shownCount} of ${totalCount} mockups`;
+}
+
+function setupLoadMore() {
+    const btn = getElement("loadMoreBtn");
+    if (!btn) return;
+
+    btn.addEventListener("click", () => {
+        visibleCount += PAGE_SIZE;
+        loadFreebies(currentFilter, currentSearch, false);
+        logLoadMore(currentFilter, visibleCount);
+    });
 }
 
 
@@ -605,7 +708,6 @@ function loadFreebies(filterTag = currentFilter, searchTerm = currentSearch) {
    ========================================================= */
 
 function updateResultsCount(count) {
-
     const el = getElement("resultsCount");
     if (!el) return;
 
@@ -620,7 +722,6 @@ function updateResultsCount(count) {
     }
 
     el.textContent = `${count} result${count === 1 ? "" : "s"}`;
-
 }
 
 
@@ -629,23 +730,20 @@ function updateResultsCount(count) {
    ========================================================= */
 
 function setupSearch() {
-
     const searchInput = getElement("freebieSearch");
     const clearBtn = getElement("clearSearch");
 
     if (!searchInput) return;
 
     searchInput.addEventListener("input", function () {
-
         clearTimeout(searchDebounce);
-
         const value = this.value;
         if (clearBtn) clearBtn.hidden = !value;
-
         searchDebounce = setTimeout(() => {
-            loadFreebies(currentFilter, value);
-        }, 150);
-
+            visibleCount = PAGE_SIZE;
+            loadFreebies(currentFilter, value, false);
+            logSearchQuery(value, lastFilteredList.length);
+        }, 600);
     });
 
     if (clearBtn) {
@@ -653,10 +751,65 @@ function setupSearch() {
             searchInput.value = "";
             clearBtn.hidden = true;
             searchInput.focus();
-            loadFreebies(currentFilter, "");
+            visibleCount = PAGE_SIZE;
+            loadFreebies(currentFilter, "", false);
         });
     }
 
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "/") return;
+        const active = document.activeElement;
+        const isTyping = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT" || active.isContentEditable);
+        if (isTyping) return;
+        event.preventDefault();
+        searchInput.focus();
+    });
+}
+
+
+/* =========================================================
+   SORT & VIEW
+   ========================================================= */
+
+function setupSort() {
+    const select = getElement("sortSelect");
+    if (!select) return;
+
+    const stored = localStorage.getItem(STORAGE_KEYS.sort);
+    if (stored) {
+        currentSort = stored;
+        select.value = stored;
+    }
+
+    select.addEventListener("change", () => {
+        currentSort = select.value;
+        try { localStorage.setItem(STORAGE_KEYS.sort, currentSort); } catch { /* ignore */ }
+        visibleCount = PAGE_SIZE;
+        loadFreebies(currentFilter, currentSearch, false);
+    });
+}
+
+function setupViewToggle() {
+    const gridBtn = getElement("viewGridBtn");
+    const listBtn = getElement("viewListBtn");
+    const container = getElement("freebiesContainer");
+    if (!gridBtn || !listBtn || !container) return;
+
+    const stored = localStorage.getItem(STORAGE_KEYS.view);
+    if (stored === "list") applyView("list");
+
+    gridBtn.addEventListener("click", () => applyView("grid"));
+    listBtn.addEventListener("click", () => applyView("list"));
+
+    function applyView(view) {
+        currentView = view;
+        try { localStorage.setItem(STORAGE_KEYS.view, view); } catch { /* ignore */ }
+        container.classList.toggle("list-view", view === "list");
+        gridBtn.classList.toggle("active", view === "grid");
+        listBtn.classList.toggle("active", view === "list");
+        gridBtn.setAttribute("aria-pressed", String(view === "grid"));
+        listBtn.setAttribute("aria-pressed", String(view === "list"));
+    }
 }
 
 
@@ -665,69 +818,147 @@ function setupSearch() {
    ========================================================= */
 
 function filterFreebies(tag) {
-
     showSavedOnly = false;
     currentFilter = tag || "all";
-
-    loadFreebies(currentFilter, currentSearch);
+    visibleCount = PAGE_SIZE;
+    loadFreebies(currentFilter, currentSearch, false);
     updateFilterButtons();
-
+    logCategoryFilter(currentFilter);
 }
 
 function toggleSavedView() {
-
     showSavedOnly = !showSavedOnly;
-
-    loadFreebies(currentFilter, currentSearch);
+    visibleCount = PAGE_SIZE;
+    loadFreebies(currentFilter, currentSearch, false);
     updateFilterButtons();
-
 }
 
 function updateFilterButtons() {
-
     document.querySelectorAll(".filter-btn[data-filter]").forEach(button => {
-
         if (button.id === "savedToggle") {
             button.classList.toggle("active", showSavedOnly);
             return;
         }
-
         button.classList.toggle("active", !showSavedOnly && button.dataset.filter === currentFilter);
-
     });
-
 }
 
 function resetFreebieFilters() {
-
     currentFilter = "all";
     currentSearch = "";
     showSavedOnly = false;
+    visibleCount = PAGE_SIZE;
 
     const input = getElement("freebieSearch");
     const clearBtn = getElement("clearSearch");
-
     if (input) input.value = "";
     if (clearBtn) clearBtn.hidden = true;
 
-    loadFreebies("all", "");
+    loadFreebies("all", "", false);
     updateFilterButtons();
-
 }
 
 function setupFilters() {
-
     document.querySelectorAll(".filter-btn[data-filter]").forEach(button => {
-
         if (button.id === "savedToggle") {
             button.addEventListener("click", toggleSavedView);
             return;
         }
-
         button.addEventListener("click", () => filterFreebies(button.dataset.filter));
-
     });
 
+    document.querySelectorAll("[data-hero-filter]").forEach(link => {
+        link.addEventListener("click", (event) => {
+            event.preventDefault();
+            filterFreebies(link.dataset.heroFilter);
+            const grid = getElement("freebiesContainer");
+            if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    });
+}
+
+
+/* =========================================================
+   RECENTLY VIEWED + LIKED STRIPS
+   ========================================================= */
+
+function addToRecentlyViewed(index) {
+    let recent = getStoredArray(STORAGE_KEYS.recent).map(Number);
+    recent = recent.filter(i => i !== index);
+    recent.unshift(index);
+    recent = recent.slice(0, 6);
+    setStoredArray(STORAGE_KEYS.recent, recent);
+    renderRecentlyViewed();
+}
+
+function buildStripCard(index, extraClass = "", badge = "") {
+    const item = freebies[index];
+    const card = document.createElement("article");
+    card.className = `recent-card ${extraClass}`.trim();
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `View ${item.title}`);
+
+    card.innerHTML = `
+        <div class="recent-thumb">
+            <img src="${escapeHTML(item.img)}" alt="${escapeHTML(item.title)}" loading="lazy">
+            ${badge}
+        </div>
+        <h4>${escapeHTML(item.title)}</h4>
+    `;
+
+    const image = card.querySelector("img");
+    if (image) imageFallback(image);
+
+    card.addEventListener("click", () => openFreebieDetails(index));
+    card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openFreebieDetails(index);
+        }
+    });
+
+    return card;
+}
+
+function renderRecentlyViewed() {
+    const section = getElement("recentlyViewedSection");
+    const strip = getElement("recentlyViewedGrid");
+    if (!section || !strip) return;
+
+    const recent = getStoredArray(STORAGE_KEYS.recent).map(Number).filter(i => freebies[i]);
+
+    if (!recent.length) {
+        section.hidden = true;
+        return;
+    }
+
+    section.hidden = false;
+    strip.innerHTML = "";
+    recent.forEach(index => strip.appendChild(buildStripCard(index)));
+}
+
+function renderLikedFreebies() {
+    const section = getElement("likedFreebiesSection");
+    const strip = getElement("likedFreebiesGrid");
+    if (!section || !strip) return;
+
+    const liked = getStoredArray(STORAGE_KEYS.liked).map(Number).filter(i => freebies[i]);
+
+    if (!liked.length) {
+        section.hidden = true;
+        return;
+    }
+
+    section.hidden = false;
+    strip.innerHTML = "";
+    liked.forEach(index => strip.appendChild(buildStripCard(index, "liked-card", `<span class="liked-badge">♥</span>`)));
+}
+
+function updateLikedCount() {
+    document.querySelectorAll("[data-liked-count]").forEach(element => {
+        element.textContent = getStoredArray(STORAGE_KEYS.liked).length;
+    });
 }
 
 
@@ -736,15 +967,13 @@ function setupFilters() {
    ========================================================= */
 
 function openFreebieDetails(index) {
-
     const freebie = freebies[index];
     if (!freebie) return;
 
     currentIndex = index;
 
+    const browse = getElement("freebieBrowse");
     const details = getElement("freebieDetails");
-    const container = getElement("freebiesContainer");
-
     if (!details) return;
 
     const title = getElement("detailTitle");
@@ -784,19 +1013,23 @@ function openFreebieDetails(index) {
     updateDetailTags(freebie);
     updateDetailActions(index);
     loadSimilarFreebies(freebie.tags, index);
+    addToRecentlyViewed(index);
 
-    if (container) container.style.display = "none";
-
+    if (browse) browse.style.display = "none";
     details.style.display = "block";
     details.setAttribute("aria-hidden", "false");
 
-    history.pushState({ freebie: index }, "", `#freebie-${index}`);
+    document.title = `${freebie.title} — Free Mockup | TUSDIO`;
+
+    // don't stack duplicate history entries if the hash is already this item
+    if (window.location.hash !== `#freebie-${index}`) {
+        history.pushState({ freebie: index }, "", `#freebie-${index}`);
+    }
 
     window.scrollTo({ top: 0, behavior: "smooth" });
 
     const backBtn = details.querySelector(".back-btn");
     if (backBtn) backBtn.focus({ preventScroll: true });
-
 }
 
 
@@ -805,18 +1038,14 @@ function openFreebieDetails(index) {
    ========================================================= */
 
 function updateDetailTags(item) {
-
     const container = getElement("detailTags");
     if (!container) return;
-
     container.innerHTML = "";
-
     (item.tags || []).forEach(tag => {
         const span = document.createElement("span");
         span.textContent = tag;
         container.appendChild(span);
     });
-
 }
 
 
@@ -825,7 +1054,6 @@ function updateDetailTags(item) {
    ========================================================= */
 
 function updateDetailActions(index) {
-
     const likeBtn = getElement("detailLikeBtn");
     const saveBtn = getElement("detailSaveBtn");
 
@@ -848,7 +1076,6 @@ function updateDetailActions(index) {
     }
 
     closeSharePopover();
-
 }
 
 
@@ -857,13 +1084,9 @@ function updateDetailActions(index) {
    ========================================================= */
 
 function updateShareLinks(index) {
-
     const freebie = freebies[index];
     if (!freebie) return;
 
-    // CHANGED: use the server-renderable share URL (query param, not hash)
-    // so WhatsApp / Twitter / Facebook / etc. bots pick up per-item
-    // og:title / og:description / og:image instead of the site default.
     const url = buildShareUrl(index);
     const title = freebie.title;
 
@@ -871,13 +1094,22 @@ function updateShareLinks(index) {
     if (linkInput) linkInput.value = url;
 
     const wa = getElement("shareWhatsapp");
-    if (wa) wa.href = `https://wa.me/?text=${encodeURIComponent(title + " — " + url)}`;
+    if (wa) {
+        wa.href = `https://wa.me/?text=${encodeURIComponent(title + " — " + url)}`;
+        wa.onclick = () => logShare(title, "whatsapp");
+    }
 
     const tw = getElement("shareTwitter");
-    if (tw) tw.href = `https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`;
+    if (tw) {
+        tw.href = `https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`;
+        tw.onclick = () => logShare(title, "twitter");
+    }
 
     const em = getElement("shareEmail");
-    if (em) em.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(title + "\n" + url)}`;
+    if (em) {
+        em.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(title + "\n" + url)}`;
+        em.onclick = () => logShare(title, "email");
+    }
 
     const moreBtn = getElement("shareMore");
     if (moreBtn) {
@@ -885,42 +1117,31 @@ function updateShareLinks(index) {
         moreBtn.onclick = async () => {
             try {
                 await navigator.share({ title, url });
+                logShare(title, "native");
                 closeSharePopover();
-            } catch {
-                /* user cancelled the native share sheet — no toast needed */
-            }
+            } catch { /* cancelled */ }
         };
     }
-
 }
 
 function openSharePopover() {
-
     const popover = getElement("sharePopover");
     const btn = getElement("detailShareBtn");
-
     if (!popover || !btn || currentIndex === null) return;
 
     updateShareLinks(currentIndex);
-
     popover.hidden = false;
-
     requestAnimationFrame(() => popover.classList.add("open"));
-
     btn.classList.add("open");
     btn.setAttribute("aria-expanded", "true");
-
 }
 
 function closeSharePopover() {
-
     const popover = getElement("sharePopover");
     const btn = getElement("detailShareBtn");
-
     if (!popover || popover.hidden) return;
 
     popover.classList.remove("open");
-
     if (btn) {
         btn.classList.remove("open");
         btn.setAttribute("aria-expanded", "false");
@@ -929,11 +1150,9 @@ function closeSharePopover() {
     setTimeout(() => {
         if (!popover.classList.contains("open")) popover.hidden = true;
     }, 220);
-
 }
 
 function setupSharePopover() {
-
     const btn = getElement("detailShareBtn");
     const popover = getElement("sharePopover");
     const closeBtn = getElement("shareCloseBtn");
@@ -955,7 +1174,9 @@ function setupSharePopover() {
 
     if (copyBtn && linkInput) {
         copyBtn.addEventListener("click", async () => {
-
+            if (currentIndex !== null && freebies[currentIndex]) {
+                logShare(freebies[currentIndex].title, "copy_link");
+            }
             try {
                 await navigator.clipboard.writeText(linkInput.value);
             } catch {
@@ -964,7 +1185,6 @@ function setupSharePopover() {
             }
 
             const label = copyBtn.querySelector(".share-copy-label");
-
             copyBtn.classList.add("copied");
             if (label) label.textContent = "Copied";
             showToast("Link copied");
@@ -973,20 +1193,18 @@ function setupSharePopover() {
                 copyBtn.classList.remove("copied");
                 if (label) label.textContent = "Copy";
             }, 1600);
-
         });
     }
 
     document.addEventListener("click", (event) => {
         if (!popover || popover.hidden) return;
-        if (popover.contains(event.target) || event.target === btn) return;
+        if (popover.contains(event.target) || (btn && btn.contains(event.target))) return;
         closeSharePopover();
     });
 
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && popover && !popover.hidden) closeSharePopover();
     });
-
 }
 
 
@@ -995,36 +1213,30 @@ function setupSharePopover() {
    ========================================================= */
 
 function toggleLike(index) {
-
     const liked = getStoredArray(STORAGE_KEYS.liked);
     const id = String(index);
     const nowLiked = !liked.includes(id);
 
-    setStoredArray(
-        STORAGE_KEYS.liked,
-        nowLiked ? [...liked, id] : liked.filter(item => item !== id)
-    );
-
+    setStoredArray(STORAGE_KEYS.liked, nowLiked ? [...liked, id] : liked.filter(item => item !== id));
     showToast(nowLiked ? "Added to likes" : "Removed from likes");
-    loadFreebies(currentFilter, currentSearch);
-
+    loadFreebies(currentFilter, currentSearch, false);
+    renderRecentlyViewed();
+    renderLikedFreebies();
+    updateLikedCount();
+    logLikeToggle(freebies[index] ? freebies[index].title : "", nowLiked);
 }
 
 function toggleSave(index) {
-
     const saved = getStoredArray(STORAGE_KEYS.saved);
     const id = String(index);
     const nowSaved = !saved.includes(id);
 
-    setStoredArray(
-        STORAGE_KEYS.saved,
-        nowSaved ? [...saved, id] : saved.filter(item => item !== id)
-    );
-
+    setStoredArray(STORAGE_KEYS.saved, nowSaved ? [...saved, id] : saved.filter(item => item !== id));
     showToast(nowSaved ? "Saved for later" : "Removed from saved");
     updateSavedCount();
-    loadFreebies(currentFilter, currentSearch);
-
+    loadFreebies(currentFilter, currentSearch, false);
+    renderRecentlyViewed();
+    logSaveToggle(freebies[index] ? freebies[index].title : "", nowSaved);
 }
 
 function updateSavedCount() {
@@ -1038,15 +1250,12 @@ function updateSavedCount() {
    ========================================================= */
 
 document.addEventListener("click", event => {
-
     const button = event.target.closest(".freebie-action");
     if (!button) return;
 
     const index = Number(button.dataset.id);
-
     if (button.dataset.action === "like") toggleLike(index);
     if (button.dataset.action === "save") toggleSave(index);
-
 });
 
 
@@ -1055,7 +1264,6 @@ document.addEventListener("click", event => {
    ========================================================= */
 
 function loadSimilarFreebies(tags, currentItemIndex) {
-
     const container = getElement("similarFreebies");
     if (!container) return;
 
@@ -1072,43 +1280,8 @@ function loadSimilarFreebies(tags, currentItemIndex) {
     }
 
     similar.forEach(({ item, index }) => {
-
-        const card = document.createElement("article");
-        card.className = "freebie similar-freebie";
-        card.dataset.id = index;
-        card.setAttribute("tabindex", "0");
-        card.setAttribute("role", "button");
-        card.setAttribute("aria-label", `View ${item.title}`);
-
-        card.innerHTML = `
-            <div class="freebie-image-wrap">
-                <img src="${escapeHTML(item.img)}" alt="${escapeHTML(item.title)}" loading="lazy">
-                <div class="freebie-card-overlay"><span class="freebie-view">View</span></div>
-            </div>
-            <div class="freebie-content">
-                <h3>${escapeHTML(item.title)}</h3>
-                <div class="freebie-meta">
-                    <span>FREE</span>
-                    <span>${escapeHTML(item.tags[0])}</span>
-                </div>
-            </div>
-        `;
-
-        const image = card.querySelector("img");
-        if (image) imageFallback(image);
-
-        card.addEventListener("click", () => openFreebieDetails(index));
-        card.addEventListener("keydown", (event) => {
-            if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                openFreebieDetails(index);
-            }
-        });
-
-        container.appendChild(card);
-
+        container.appendChild(buildCard(item, index, "similar-freebie"));
     });
-
 }
 
 
@@ -1117,10 +1290,8 @@ function loadSimilarFreebies(tags, currentItemIndex) {
    ========================================================= */
 
 function closeDetails(updateHistory = true) {
-
+    const browse = getElement("freebieBrowse");
     const details = getElement("freebieDetails");
-    const container = getElement("freebiesContainer");
-
     if (!details) return;
 
     closeSharePopover();
@@ -1128,14 +1299,14 @@ function closeDetails(updateHistory = true) {
     details.style.display = "none";
     details.setAttribute("aria-hidden", "true");
 
-    if (container) container.style.display = "";
+    if (browse) browse.style.display = "";
 
     currentIndex = null;
+    document.title = "Free Mockups & High-Quality Design Resources — TUSDIO Freebies";
 
     if (updateHistory && window.location.hash) {
         history.pushState({}, "", window.location.pathname + window.location.search);
     }
-
 }
 
 window.closeDetails = closeDetails;
@@ -1146,23 +1317,16 @@ window.closeDetails = closeDetails;
    ========================================================= */
 
 window.addEventListener("popstate", () => {
-
     const hash = window.location.hash;
 
     if (hash.startsWith("#freebie-")) {
-
         const index = Number(hash.replace("#freebie-", ""));
-
         if (Number.isInteger(index) && freebies[index]) {
             openFreebieDetails(index);
         }
-
     } else {
-
         closeDetails(false);
-
     }
-
 });
 
 
@@ -1171,17 +1335,12 @@ window.addEventListener("popstate", () => {
    ========================================================= */
 
 document.addEventListener("keydown", event => {
-
     if (event.key === "Escape") {
-
         const details = getElement("freebieDetails");
-
-        if (details && details.style.display !== "none") {
+        if (details && details.style.display !== "none" && details.style.display !== "") {
             closeDetails();
         }
-
     }
-
 });
 
 
@@ -1190,25 +1349,18 @@ document.addEventListener("keydown", event => {
    ========================================================= */
 
 function updateFreebieCount() {
-
     document.querySelectorAll("[data-freebie-count]").forEach(element => {
         element.textContent = freebies.length;
     });
-
 }
 
 function updateCategoryCounts() {
-
     document.querySelectorAll("[data-category-count]").forEach(element => {
-
         const category = element.dataset.categoryCount;
-
         element.textContent = category === "all"
             ? freebies.length
             : freebies.filter(item => item.tags.includes(category)).length;
-
     });
-
 }
 
 
@@ -1217,7 +1369,6 @@ function updateCategoryCounts() {
    ========================================================= */
 
 function setupBackToTop() {
-
     const btn = getElement("backToTop");
     if (!btn) return;
 
@@ -1225,12 +1376,54 @@ function setupBackToTop() {
         const visible = window.scrollY > 700;
         btn.hidden = false;
         btn.classList.toggle("visible", visible);
-    });
+    }, { passive: true });
 
     btn.addEventListener("click", () => {
         window.scrollTo({ top: 0, behavior: "smooth" });
     });
+}
 
+
+/* =========================================================
+   SCROLL DEPTH + SESSION TIME (Google Analytics only)
+   ========================================================= */
+
+function setupScrollDepthTracking() {
+    const milestones = [25, 50, 75, 100];
+    const logged = new Set();
+
+    window.addEventListener("scroll", () => {
+        const scrollTop = window.scrollY;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        if (docHeight <= 0) return;
+
+        const percent = Math.round((scrollTop / docHeight) * 100);
+
+        milestones.forEach(m => {
+            if (percent >= m && !logged.has(m)) {
+                logged.add(m);
+                logScrollDepth(m);
+            }
+        });
+    }, { passive: true });
+}
+
+function setupSessionTracking() {
+    const startTime = Date.now();
+    let logged = false;
+
+    function sendSession() {
+        if (logged) return;
+        logged = true;
+        const seconds = Math.round((Date.now() - startTime) / 1000);
+        logSessionEnd(seconds);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") sendSession();
+    });
+
+    window.addEventListener("pagehide", sendSession);
 }
 
 
@@ -1239,16 +1432,13 @@ function setupBackToTop() {
    ========================================================= */
 
 function openHashFreebie() {
-
     const hash = window.location.hash;
     if (!hash.startsWith("#freebie-")) return;
 
     const index = Number(hash.replace("#freebie-", ""));
-
     if (Number.isInteger(index) && freebies[index]) {
         setTimeout(() => openFreebieDetails(index), 100);
     }
-
 }
 
 
@@ -1257,20 +1447,27 @@ function openHashFreebie() {
    ========================================================= */
 
 document.addEventListener("DOMContentLoaded", () => {
-
     const container = getElement("freebiesContainer");
-
     if (container) renderSkeleton(container);
 
     setupSearch();
     setupFilters();
+    setupSort();
+    setupViewToggle();
     setupBackToTop();
     setupSharePopover();
     setupDownloadGate();
+    setupLoadMore();
 
     updateFreebieCount();
     updateCategoryCounts();
     updateSavedCount();
+    renderRecentlyViewed();
+    renderLikedFreebies();
+    updateLikedCount();
+    injectItemListSchema();
+    setupScrollDepthTracking();
+    setupSessionTracking();
 
     setTimeout(() => {
         loadFreebies("all", "");
@@ -1278,5 +1475,4 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 220);
 
     openHashFreebie();
-
 });
