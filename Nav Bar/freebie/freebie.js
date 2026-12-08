@@ -11,6 +11,7 @@ import {
 import {
     collection,
     addDoc,
+    getDocs,
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
 
@@ -408,6 +409,7 @@ Contact TUSDIO and let's make your story live.`;
 const SHARE_BASE_URL = "https://tusdio.online/freebie/share";
 
 function buildShareUrl(index) {
+    if (index >= 1000) return `${window.location.origin}${window.location.pathname}#freebie-${index}`;
     return `${SHARE_BASE_URL}/${index}/`;
 }
 
@@ -427,6 +429,12 @@ let currentView = "grid";
 const PAGE_SIZE = 12;
 let visibleCount = PAGE_SIZE;
 let lastFilteredList = [];
+
+/* New uploads ("Just added" strip + "New" tab) */
+let detailPushes = 0;          // history entries pushed while viewing details
+let uploadedOrder = [];        // every uploaded freebie index, newest first
+let recentUploadIds = [];      // the latest uploads shown in the strip / "New" tab
+const RECENT_UPLOAD_LIMIT = 12;
 
 
 /* =========================================================
@@ -457,6 +465,8 @@ function setStoredArray(key, array) {
 function isLiked(index) { return getStoredArray(STORAGE_KEYS.liked).includes(String(index)); }
 function isSaved(index) { return getStoredArray(STORAGE_KEYS.saved).includes(String(index)); }
 
+function isRecentUpload(index) { return recentUploadIds.includes(index); }
+
 
 /* =========================================================
    SAFE HTML
@@ -469,6 +479,28 @@ function escapeHTML(value) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
+}
+
+// Only real web links (and data images for previews) are accepted from uploaded
+// records, so a bad record can't inject a javascript: URL.
+function safeHttpUrl(url, allowDataImage = false) {
+    const raw = String(url || "").trim();
+    if (!raw) return "";
+    if (allowDataImage && /^data:image\//i.test(raw)) return raw;
+    try {
+        const u = new URL(raw, window.location.href);
+        return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+    } catch {
+        return "";
+    }
+}
+
+function toMs(value) {
+    if (!value) return 0;
+    if (typeof value.toMillis === "function") return value.toMillis();
+    if (typeof value.seconds === "number") return value.seconds * 1000;
+    const ms = typeof value === "number" ? value : Date.parse(value);
+    return Number.isNaN(ms) ? 0 : ms;
 }
 
 
@@ -555,6 +587,7 @@ function buildCard(item, index, extraClass = "") {
         <div class="freebie-image-wrap">
             <img src="${escapeHTML(item.img)}" alt="${escapeHTML(item.title)}" loading="lazy">
             <div class="freebie-card-overlay"><span class="freebie-view">View</span></div>
+            ${isRecentUpload(index) ? `<span class="new-badge">New</span>` : ""}
             <div class="freebie-card-actions">
                 <button type="button" class="freebie-action like-action ${liked ? "liked" : ""}"
                     data-action="like" data-id="${index}" aria-label="${liked ? "Unlike" : "Like"} ${escapeHTML(item.title)}">
@@ -601,6 +634,16 @@ function buildCard(item, index, extraClass = "") {
 function sortFreebies(list) {
     const arr = [...list];
 
+    // Uploaded freebies always float to the top, newest upload first.
+    const rank = ({ index }) => {
+        const r = uploadedOrder.indexOf(index);
+        return r === -1 ? Infinity : r;
+    };
+    const uploadsFirst = (a, b) => {
+        const ra = rank(a), rb = rank(b);
+        return ra === rb ? 0 : ra - rb;
+    };
+
     switch (currentSort) {
         case "az":
             return arr.sort((a, b) => a.item.title.localeCompare(b.item.title));
@@ -609,9 +652,9 @@ function sortFreebies(list) {
         case "category":
             return arr.sort((a, b) => (a.item.tags[0] || "").localeCompare(b.item.tags[0] || ""));
         case "newest":
-            return arr.sort((a, b) => b.index - a.index);
+            return arr.sort((a, b) => uploadsFirst(a, b) || (b.index - a.index));
         default:
-            return arr;
+            return arr.sort(uploadsFirst);
     }
 }
 
@@ -640,7 +683,7 @@ function loadFreebies(filterTag = currentFilter, searchTerm = currentSearch, res
             const matchesCategory =
                 showSavedOnly ||
                 filterTag === "all" ||
-                item.tags.includes(filterTag);
+                (filterTag === "new" ? isRecentUpload(index) : item.tags.includes(filterTag));
 
             const searchableText = [item.title, ...(item.tags || [])].join(" ").toLowerCase();
             const matchesSearch = !query || matchesFuzzy(searchableText, query);
@@ -743,7 +786,7 @@ function setupSearch() {
             visibleCount = PAGE_SIZE;
             loadFreebies(currentFilter, value, false);
             logSearchQuery(value, lastFilteredList.length);
-        }, 600);
+        }, 250);
     });
 
     if (clearBtn) {
@@ -870,6 +913,9 @@ function setupFilters() {
     document.querySelectorAll("[data-hero-filter]").forEach(link => {
         link.addEventListener("click", (event) => {
             event.preventDefault();
+            // Footer / hero category links must work while a detail page is open.
+            const detailsEl = getElement("freebieDetails");
+            if (detailsEl && detailsEl.style.display === "block") closeDetails();
             filterFreebies(link.dataset.heroFilter);
             const grid = getElement("freebiesContainer");
             if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -963,12 +1009,73 @@ function updateLikedCount() {
 
 
 /* =========================================================
+   NEW UPLOADS ("Just added" strip + "New" tab)
+   ========================================================= */
+
+function renderNewUploads() {
+    const section = getElement("newUploadsSection");
+    const strip = getElement("newUploadsGrid");
+    if (!section || !strip) return;
+
+    const ids = recentUploadIds.filter(i => freebies[i]);
+    if (!ids.length) {
+        section.hidden = true;
+        return;
+    }
+
+    section.hidden = false;
+    strip.innerHTML = "";
+    ids.forEach(i => strip.appendChild(buildStripCard(i, "new-card", `<span class="new-badge">New</span>`)));
+
+    const count = getElement("newUploadsCount");
+    if (count) count.textContent = `(${ids.length})`;
+
+    const viewAll = getElement("newUploadsViewAll");
+    if (viewAll) {
+        viewAll.onclick = () => {
+            filterFreebies("new");
+            const grid = getElement("freebiesContainer");
+            if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
+        };
+    }
+}
+
+// Uploads can use categories that don't have a filter button yet. Add one
+// for each, and show the "New" tab only when there is something new.
+function syncCategoryButtons() {
+    const wrap = getElement("filterWrapper");
+    const savedBtn = getElement("savedToggle");
+    if (!wrap || !savedBtn) return;
+
+    const known = new Set([...wrap.querySelectorAll(".filter-btn[data-filter]")].map(b => b.dataset.filter));
+    const tags = new Set();
+    freebies.forEach(item => item && item.tags.forEach(tag => tag && tags.add(tag)));
+
+    tags.forEach(tag => {
+        if (known.has(tag)) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "filter-btn";
+        btn.dataset.filter = tag;
+        btn.innerHTML = `${escapeHTML(tag)} <span class="count" data-category-count="${escapeHTML(tag)}"></span>`;
+        btn.addEventListener("click", () => filterFreebies(tag));
+        wrap.insertBefore(btn, savedBtn);
+    });
+
+    const newBtn = wrap.querySelector('.filter-btn[data-filter="new"]');
+    if (newBtn) newBtn.hidden = !recentUploadIds.length;
+}
+
+
+/* =========================================================
    OPEN DETAILS
    ========================================================= */
 
 function openFreebieDetails(index) {
     const freebie = freebies[index];
     if (!freebie) return;
+
+    const wasOpen = !!getElement("freebieDetails") && getElement("freebieDetails").style.display === "block";
 
     currentIndex = index;
 
@@ -1023,7 +1130,12 @@ function openFreebieDetails(index) {
 
     // don't stack duplicate history entries if the hash is already this item
     if (window.location.hash !== `#freebie-${index}`) {
-        history.pushState({ freebie: index }, "", `#freebie-${index}`);
+        if (wasOpen && detailPushes === 0) {
+            history.replaceState({ freebie: index, depth: 0 }, "", `#freebie-${index}`);
+        } else {
+            detailPushes += 1;
+            history.pushState({ freebie: index, depth: detailPushes }, "", `#freebie-${index}`);
+        }
     }
 
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1304,8 +1416,14 @@ function closeDetails(updateHistory = true) {
     currentIndex = null;
     document.title = "Free Mockups & High-Quality Design Resources — TUSDIO Freebies";
 
+    // Walk history back past every detail page we pushed, instead of pushing a
+    // new entry (which made the Back button re-open the detail you just closed).
+    const steps = detailPushes;
+    detailPushes = 0;
+
     if (updateHistory && window.location.hash) {
-        history.pushState({}, "", window.location.pathname + window.location.search);
+        if (steps > 0) history.go(-steps);
+        else history.replaceState({}, "", window.location.pathname + window.location.search);
     }
 }
 
@@ -1316,15 +1434,17 @@ window.closeDetails = closeDetails;
    BROWSER BACK BUTTON
    ========================================================= */
 
-window.addEventListener("popstate", () => {
+window.addEventListener("popstate", (event) => {
     const hash = window.location.hash;
 
     if (hash.startsWith("#freebie-")) {
         const index = Number(hash.replace("#freebie-", ""));
         if (Number.isInteger(index) && freebies[index]) {
+            detailPushes = (event.state && event.state.depth) || 0;
             openFreebieDetails(index);
         }
     } else {
+        detailPushes = 0;
         closeDetails(false);
     }
 });
@@ -1350,16 +1470,17 @@ document.addEventListener("keydown", event => {
 
 function updateFreebieCount() {
     document.querySelectorAll("[data-freebie-count]").forEach(element => {
-        element.textContent = freebies.length;
+        element.textContent = freebies.filter(Boolean).length;
     });
 }
 
 function updateCategoryCounts() {
+    const live = freebies.filter(Boolean);
     document.querySelectorAll("[data-category-count]").forEach(element => {
         const category = element.dataset.categoryCount;
-        element.textContent = category === "all"
-            ? freebies.length
-            : freebies.filter(item => item.tags.includes(category)).length;
+        if (category === "all") element.textContent = live.length;
+        else if (category === "new") element.textContent = recentUploadIds.length;
+        else element.textContent = live.filter(item => item.tags.includes(category)).length;
     });
 }
 
@@ -1443,6 +1564,81 @@ function openHashFreebie() {
 
 
 /* =========================================================
+   UPLOADED FREEBIES (from the freebie manager / Firestore)
+   ========================================================= */
+
+async function loadUploadedFreebies() {
+    try {
+        const snap = await getDocs(collection(db, "freebies"));
+        const uploaded = [];
+
+        snap.forEach((d) => {
+            const f = d.data();
+
+            // Edits / hides of the built-in freebies (the array above) made in the Freebie Manager.
+            // The array positions never change, so share links, likes and saves keep working.
+            if (Number.isInteger(f.builtinIndex)) {
+                const i = f.builtinIndex;
+                if (!freebies[i] || i >= 1000) return;
+
+                if (f.hidden || f.deleted) {
+                    delete freebies[i];            // leaves a hole; every list on this page skips holes
+                    return;
+                }
+
+                const item = freebies[i];
+                if (f.title) item.title = String(f.title);
+                if (f.category) item.tags = [String(f.category)];
+                const dl = safeHttpUrl(f.download);
+                if (dl) item.download = dl;
+                const img = safeHttpUrl(f.img, true);
+                if (img) item.img = img;
+                if (f.extraImg !== undefined) item.extraImg = safeHttpUrl(f.extraImg, true);
+                if (f.desc !== undefined) item.desc = String(f.desc || "");
+                return;
+            }
+
+            if (f.hidden || f.deleted || !Number.isInteger(f.num) || f.num < 1000) return;
+
+            // Only accept real web links so a bad record can't inject a javascript: URL.
+            const img = safeHttpUrl(f.img, true);
+            const download = safeHttpUrl(f.download);
+            if (!f.title || !img || !download) return;
+
+            freebies[f.num] = {
+                title: f.title,
+                img,
+                extraImg: safeHttpUrl(f.extraImg, true),
+                desc: f.desc || "",
+                tags: [f.category || "Freebie"],
+                download,
+                uploaded: true,
+                uploadedAt: toMs(f.createdAt || f.uploadedAt)
+            };
+            uploaded.push(f.num);
+        });
+
+        // Newest upload first. Falls back to the upload number when no date was saved.
+        uploaded.sort((a, b) => (freebies[b].uploadedAt - freebies[a].uploadedAt) || (b - a));
+        uploadedOrder = uploaded;
+        recentUploadIds = uploaded.slice(0, RECENT_UPLOAD_LIMIT);
+    } catch (error) {
+        console.error("Failed to load uploaded freebies:", error);
+        return;
+    }
+
+    syncCategoryButtons();
+    updateFreebieCount();
+    updateCategoryCounts();
+    updateFilterButtons();
+    loadFreebies(currentFilter, currentSearch, false);
+    renderNewUploads();
+    renderRecentlyViewed();
+    renderLikedFreebies();
+    if (Number(window.location.hash.replace("#freebie-", "")) >= 1000) openHashFreebie();
+}
+
+/* =========================================================
    INITIALIZE
    ========================================================= */
 
@@ -1469,10 +1665,9 @@ document.addEventListener("DOMContentLoaded", () => {
     setupScrollDepthTracking();
     setupSessionTracking();
 
-    setTimeout(() => {
-        loadFreebies("all", "");
-        updateFilterButtons();
-    }, 220);
+    loadFreebies(currentFilter, currentSearch, false);
+    updateFilterButtons();
 
     openHashFreebie();
+    loadUploadedFreebies();
 });
