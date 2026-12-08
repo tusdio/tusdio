@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Freebie Manager | TUSDIO</title>
+  <link rel="stylesheet" href="owner.css" />
+  <style>
+    .fm-main { max-width: 1100px; margin: 0 auto; padding: 100px 18px 60px; position: relative; z-index: 2; }
+    .fm-preview { display: none; width: 220px; aspect-ratio: 4/3; object-fit: cover; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); }
+    .fm-thumb { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 12px; background: rgba(255,255,255,.05); }
+    .fm-main .client-card { cursor: default; }
+    .fm-toolbar { margin-bottom: 18px; }
+    .fm-toolbar select { min-width: 150px; }
+    .fm-edited { font-size: 10.5px; color: #ffb454; }
+
+    .fm-cat-add { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .fm-cat-add[hidden] { display: none; }
+    .fm-cat-add input { flex: 1; min-width: 0; }
+    .fm-cat-add button { height: 42px; padding: 0 14px; border-radius: 11px; font-size: 12.5px; cursor: pointer; white-space: nowrap; font-family: Arial, Helvetica, sans-serif; }
+    .fm-cat-save { background: #fff; color: #000; border: 1px solid #fff; font-weight: 600; }
+    .fm-cat-cancel { background: transparent; color: #b4b7c1; border: 1px solid rgba(255,255,255,.14); }
+    .fm-cat-cancel:hover { color: #fff; border-color: #fff; }
+    .fm-cat-error { margin-top: 6px; font-size: 11.5px; color: #ff6b6b; }
+    .fm-cat-error[hidden] { display: none; }
+    .fm-cat-hint { margin-top: 6px; font-size: 11.5px; color: #8f8f8f; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav-shell">
+      <div class="topbar-left">
+        <a href="owner.html" class="logo-link"><h1 class="logo">TUSDIO.</h1></a>
+        <span class="topbar-tag">Freebie Manager</span>
+      </div>
+      <div class="topbar-right">
+        <a href="owner.html" class="nav-user-btn">← Dashboard</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="fm-main">
+    <div class="panel-title-row">
+      <div><p class="eyebrow">Freebie Page</p><h2 id="formHeading">Add a Freebie</h2></div>
+    </div>
+
+    <div class="card glass">
+      <form id="freebieForm" class="owner-form">
+        <div class="form-grid">
+          <div class="field"><label for="title">Title</label><input type="text" id="title" maxlength="200" required /></div>
+
+          <div class="field">
+            <label for="category">Category</label>
+            <select id="category"></select>
+            <div class="fm-cat-add" id="catAddRow" hidden>
+              <input type="text" id="catAddInput" maxlength="30" placeholder="New category name, e.g. Packaging" autocomplete="off" />
+              <button type="button" class="fm-cat-save" id="catAddSave">Add</button>
+              <button type="button" class="fm-cat-cancel" id="catAddCancel">Cancel</button>
+            </div>
+            <div class="fm-cat-error" id="catAddError" hidden></div>
+            <div class="fm-cat-hint" id="catAddHint" hidden></div>
+          </div>
+
+          <div class="field"><label for="download">Download page link</label><input type="url" id="download" maxlength="1000" placeholder="https://…" required /></div>
+          <div class="field"><label for="imgUrl">Main image link</label><input type="url" id="imgUrl" placeholder="https://….jpg" /></div>
+          <div class="field"><label for="imgFile">…or upload main image</label><input type="file" id="imgFile" accept="image/*" /></div>
+          <div class="field"><label for="extraImg">Second image link (optional)</label><input type="url" id="extraImg" placeholder="https://….jpg" /></div>
+        </div>
+        <div class="field"><label for="desc">Description (optional, a default one is used if empty)</label><textarea id="desc" rows="3" maxlength="2000"></textarea></div>
+        <img id="preview" class="fm-preview" alt="Main image preview" />
+        <div class="owner-actions">
+          <button type="submit" class="save-btn" id="saveBtn">Publish Freebie</button>
+          <button type="button" class="btn-secondary" id="cancelBtn" hidden>Cancel edit</button>
+        </div>
+        <p id="message" class="save-message" aria-live="polite">Checking access…</p>
+      </form>
+    </div>
+
+    <div class="panel-title-row">
+      <div><p class="eyebrow">All freebies</p><h2>Manage Freebies <span class="kanban-count" id="listCount">0</span></h2></div>
+    </div>
+
+    <div class="toolbar fm-toolbar">
+      <input type="text" id="listSearch" class="search-input" placeholder="Search by title…" autocomplete="off" />
+      <select id="listSource" class="request-status-select">
+        <option value="all">All freebies</option>
+        <option value="builtin">Built-in (old)</option>
+        <option value="uploaded">Uploaded here</option>
+        <option value="hidden">Hidden only</option>
+      </select>
+      <select id="listCategory" class="request-status-select">
+        <option value="all">All categories</option>
+      </select>
+    </div>
+
+    <div id="list" class="clients-grid"></div>
+  </main>
+
+  <script type="module" src="freebie-manager.js"></script>
+</body>
+</html>
