@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Owner Panel | TUSDIO</title>
   <link rel="stylesheet" href="owner.css" />
+
+  <link rel="stylesheet" href="owner-premium.css" />
+
 </head>
 <body>
   <div class="bg-blur blur-1"></div>
@@ -99,6 +103,7 @@
           <button class="side-link" data-tab="websiteIntelligence" type="button"><span class="side-ico">🌐</span>Website Intelligence</button>
           <button class="side-link" data-tab="leadSources" type="button"><span class="side-ico">📡</span>Lead Sources</button>
           <button class="side-link" data-tab="freebieDownloads" type="button"><span class="side-ico">🎁</span>Freebie Analytics</button>
+          <a class="side-link" href="freebie-manager.html" style="text-decoration:none"><span class="side-ico">⬆️</span>Upload Freebies</a>
           <button class="side-link" data-tab="referrals" type="button"><span class="side-ico">🔗</span>Referrals</button>
           <button class="side-link" data-tab="conversionAnalytics" type="button"><span class="side-ico">📊</span>Conversion Analytics</button>
         </div>
@@ -1502,5 +1507,8 @@
   <script type="module" src="owner.js"></script>
   <!-- Companion module: live sign-ins, invoices → client, payment confirmation -->
   <script type="module" src="owner-sync.js"></script>
+  <script type="module" src="owner-premium.js"></script>
+
+  
 </body>
 </html>
