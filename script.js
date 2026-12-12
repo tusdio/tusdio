@@ -439,11 +439,9 @@ document.addEventListener("DOMContentLoaded", () => {
       "(max-width: 640px)": function () {
         // No pin/scrub on small screens — just fade the copy in once.
         const quickTl = gsap.timeline({ defaults: { ease: "power3.out" } });
-        if (nameChars.length) {
-          quickTl
-            .to(nameChars, { yPercent: 0, filter: "blur(0px)", duration: 0.7, stagger: 0.03 })
-            .to(".hero-name", { scale: 0.5, y: -16, duration: 0.5, ease: "power3.inOut" }, "-=0.1");
-        }
+        // The mobile hero uses the navigation wordmark only; the duplicate
+        // in-hero wordmark is hidden by the mobile layout.
+
         if (heroKicker) quickTl.to(heroKicker, { opacity: 1, y: 0, duration: 0.5 }, "-=0.2");
         if (heroLines.length) quickTl.from(heroLines, { yPercent: 110, duration: 0.7, stagger: 0.1 }, "-=0.3");
         if (heroSubtext) quickTl.to(heroSubtext, { opacity: 1, duration: 0.4 }, "-=0.2");
