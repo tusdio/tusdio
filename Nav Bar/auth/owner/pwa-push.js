@@ -1,145 +1,224 @@
 /*
- * TUSDIO owner PWA + push setup.
- * Place at: Nav Bar/auth/owner/pwa-push.js
+ * TUSDIO OWNER — PWA INSTALL + FIREBASE PUSH
+ * Location: Nav Bar/auth/owner/pwa-push.js
  *
- * Required one-line change in ../firebase-config.js:
- *   export { app, auth, db };
- * (Your existing file currently exports auth and db only.)
- *
- * Replace VAPID_KEY below with the Web Push certificate key from:
- * Firebase Console -> Project settings -> Cloud Messaging -> Web Push certificates.
+ * UI controls live in the Device & Notifications tab in owner.html.
+ * This module deliberately does NOT create floating buttons or overlays.
  */
 import { app, auth, db } from "../firebase-config.js";
-import {
-  getMessaging,
-  getToken,
-  isSupported
-} from "https://www.gstatic.com/firebasejs/12.12.0/firebase-messaging.js";
-import {
-  doc,
-  setDoc,
-  serverTimestamp
-} from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
+import { getMessaging, getToken, isSupported } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-messaging.js";
+import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js";
 
 const VAPID_KEY = "BHr8tvRedORwp4U2uPGTpABuv5wbspRugjbe4QV2vxt3meVr-yWrCfxZZdugO7ye6FnGoiaDPxpf4V-rnSMKrAE";
 const SW_PATH = "/firebase-messaging-sw.js";
+const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
-const style = document.createElement("style");
-style.textContent = `
-  #tusdioPwaTools{position:fixed;right:18px;bottom:18px;z-index:99999;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 36px)}
-  #tusdioPwaTools button{border:1px solid #444;background:#111;color:#fff;border-radius:999px;padding:11px 15px;font:600 12px/1.2 system-ui;box-shadow:0 8px 28px #0003;cursor:pointer}
-  #tusdioPwaTools button:disabled{opacity:.55;cursor:wait}
-  #tusdioPwaStatus{position:fixed;right:18px;bottom:68px;z-index:99999;background:#171717;color:#eee;border:1px solid #444;border-radius:10px;padding:10px 13px;max-width:min(340px,calc(100vw - 36px));font:12px/1.5 system-ui;display:none}
-`;
-document.head.appendChild(style);
-
-const tools = document.createElement("div");
-tools.id = "tusdioPwaTools";
-tools.innerHTML = `
-  <button type="button" id="tusdioInstallBtn" hidden>Install TUSDIO</button>
-  <button type="button" id="tusdioPushBtn">Enable notifications</button>
-`;
-document.body.appendChild(tools);
-
-const statusBox = document.createElement("div");
-statusBox.id = "tusdioPwaStatus";
-document.body.appendChild(statusBox);
-
-function showStatus(message) {
-  statusBox.textContent = message;
-  statusBox.style.display = "block";
-  clearTimeout(showStatus.timer);
-  showStatus.timer = setTimeout(() => { statusBox.style.display = "none"; }, 6000);
-}
-
-let deferredInstallPrompt = null;
 const installBtn = document.getElementById("tusdioInstallBtn");
 const pushBtn = document.getElementById("tusdioPushBtn");
+const installStatus = document.getElementById("tusdioInstallStatus");
+const pushStatus = document.getElementById("tusdioPushStatus");
+const installHelp = document.getElementById("tusdioInstallHelp");
+const pushHelp = document.getElementById("tusdioPushHelp");
+const feedback = document.getElementById("tusdioDeviceFeedback");
+
+let deferredInstallPrompt = null;
+let pushBusy = false;
+
+function setStatus(element, message, tone = "") {
+  if (!element) return;
+  element.textContent = message;
+  element.classList.remove("is-good", "is-warn", "is-bad");
+  if (tone) element.classList.add(`is-${tone}`);
+}
+
+function announce(message) {
+  if (feedback) feedback.textContent = message;
+}
+
+function refreshInstallUI() {
+  if (!installBtn || !installStatus) return;
+
+  if (isStandalone()) {
+    installBtn.hidden = true;
+    setStatus(installStatus, "TUSDIO is installed on this device.", "good");
+    if (installHelp) installHelp.textContent = "You are using the installed TUSDIO app.";
+    return;
+  }
+
+  if (isIOS) {
+    installBtn.hidden = false;
+    installBtn.textContent = "How to install TUSDIO";
+    setStatus(installStatus, "Not installed as a Home Screen app yet.", "warn");
+    if (installHelp) installHelp.textContent = "Open this page in Safari, tap Share, then choose Add to Home Screen.";
+    return;
+  }
+
+  if (deferredInstallPrompt) {
+    installBtn.hidden = false;
+    installBtn.textContent = "Install TUSDIO";
+    setStatus(installStatus, "TUSDIO is ready to install.", "good");
+    if (installHelp) installHelp.textContent = "Your browser has made the installation option available.";
+  } else {
+    installBtn.hidden = true;
+    setStatus(installStatus, "Installation prompt is not currently available.", "warn");
+    if (installHelp) installHelp.textContent = "Use a supported browser and make sure the site is served over HTTPS with a valid web app manifest and service worker.";
+  }
+}
 
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
-  installBtn.hidden = false;
+  refreshInstallUI();
 });
 
-installBtn.addEventListener("click", async () => {
-  if (!deferredInstallPrompt) {
-    showStatus("On iPhone: open this site in Safari, tap Share, then Add to Home Screen.");
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  refreshInstallUI();
+  announce("TUSDIO was installed successfully.");
+});
+
+installBtn?.addEventListener("click", async () => {
+  if (isStandalone()) {
+    refreshInstallUI();
     return;
   }
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
+
+  if (isIOS) {
+    setStatus(installStatus, "On iPhone: open in Safari → Share → Add to Home Screen.", "warn");
+    announce("Follow Safari's Share → Add to Home Screen steps, then open TUSDIO from your Home Screen.");
+    return;
+  }
+
+  if (!deferredInstallPrompt) {
+    announce("The browser has not offered an install prompt yet.");
+    refreshInstallUI();
+    return;
+  }
+
+  const promptEvent = deferredInstallPrompt;
   deferredInstallPrompt = null;
-  installBtn.hidden = true;
+  installBtn.disabled = true;
+  try {
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice?.outcome === "accepted") announce("TUSDIO installation was accepted.");
+    else announce("TUSDIO installation was dismissed.");
+  } catch (error) {
+    console.error("[TUSDIO install]", error);
+    announce("Could not start installation. Please try again in your browser menu.");
+  } finally {
+    installBtn.disabled = false;
+    refreshInstallUI();
+  }
 });
 
-if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
-  installBtn.hidden = true;
+function refreshPushUI(user = auth.currentUser) {
+  if (!pushBtn || !pushStatus) return;
+
+  if (!user) {
+    pushBtn.hidden = true;
+    setStatus(pushStatus, "Sign in to your TUSDIO owner account to configure notifications.", "warn");
+    return;
+  }
+
+  pushBtn.hidden = false;
+  if (!("Notification" in window)) {
+    pushBtn.disabled = true;
+    pushBtn.textContent = "Notifications unavailable";
+    setStatus(pushStatus, "This browser does not support web notifications.", "bad");
+    return;
+  }
+
+  pushBtn.disabled = pushBusy;
+  if (Notification.permission === "granted") {
+    pushBtn.textContent = "Refresh notification setup";
+    setStatus(pushStatus, "Notification permission is allowed on this device.", "good");
+  } else if (Notification.permission === "denied") {
+    pushBtn.textContent = "Open notification settings";
+    setStatus(pushStatus, "Notifications are blocked. Change the permission in device or browser settings.", "bad");
+  } else {
+    pushBtn.textContent = "Enable notifications";
+    setStatus(pushStatus, "Notifications have not been enabled on this device.", "warn");
+  }
 }
 
 async function enablePush() {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in to your TUSDIO owner account first.");
   if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-    showStatus("This browser does not support web push notifications.");
-    return;
+    throw new Error("This browser does not support the required notification features.");
   }
-  if (VAPID_KEY.startsWith("REPLACE_")) {
-    showStatus("Add your Firebase Web Push VAPID key in pwa-push.js first.");
-    return;
+  if (!VAPID_KEY || VAPID_KEY.startsWith("REPLACE_")) {
+    throw new Error("Add your Firebase Web Push VAPID key in pwa-push.js.");
   }
-  if (!auth.currentUser) {
-    showStatus("Sign in to your TUSDIO owner account first.");
-    return;
+  if (isIOS && !isStandalone()) {
+    throw new Error("On iPhone, first add TUSDIO to your Home Screen using Safari → Share → Add to Home Screen, then open the installed app.");
   }
-  const supported = await isSupported().catch(() => false);
-  if (!supported) {
-    showStatus("Firebase Messaging is not supported in this browser. On iPhone, install the site to Home Screen and open it from there.");
-    return;
+  if (Notification.permission === "denied") {
+    throw new Error("Notifications are blocked. Enable them in your device or browser settings before trying again.");
   }
 
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") {
-    showStatus("Notifications were not allowed. You can enable them later in browser settings.");
-    return;
-  }
+  // Call requestPermission directly from this button interaction when needed.
+  const permission = Notification.permission === "granted"
+    ? "granted"
+    : await Notification.requestPermission();
+  if (permission !== "granted") throw new Error("Notification permission was not granted.");
+
+  const supported = await isSupported().catch(() => false);
+  if (!supported) throw new Error("Firebase Messaging is not supported in this browser or device configuration.");
 
   const registration = await navigator.serviceWorker.register(SW_PATH, { scope: "/" });
+  await navigator.serviceWorker.ready;
   const messaging = getMessaging(app);
   const token = await getToken(messaging, {
     vapidKey: VAPID_KEY,
     serviceWorkerRegistration: registration
   });
+  if (!token) throw new Error("Firebase did not return a push token. Check Firebase Messaging and VAPID setup.");
 
-  if (!token) {
-    showStatus("No push token was returned. Check Firebase Messaging and VAPID setup.");
-    return;
-  }
+  // Re-check auth after asynchronous work so a signed-out session isn't written.
+  const activeUser = auth.currentUser;
+  if (!activeUser || activeUser.uid !== user.uid) throw new Error("Your sign-in session changed. Sign in again and retry.");
 
-  await setDoc(doc(db, "owner_push_tokens", auth.currentUser.uid), {
-    uid: auth.currentUser.uid,
-    email: auth.currentUser.email || "",
+  await setDoc(doc(db, "owner_push_tokens", activeUser.uid), {
+    uid: activeUser.uid,
+    email: activeUser.email || "",
     token,
-    platform: /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "ios-web" : "web",
+    platform: isIOS ? "ios-web" : "web",
     updatedAt: serverTimestamp()
   }, { merge: true });
 
-  showStatus("Notifications enabled on this device.");
-  pushBtn.textContent = "Notifications enabled";
+  setStatus(pushStatus, "Notifications are enabled and this device token is saved.", "good");
+  announce("Notifications enabled successfully on this device.");
 }
 
-pushBtn.addEventListener("click", async () => {
+pushBtn?.addEventListener("click", async () => {
+  if (pushBusy) return;
+  pushBusy = true;
   pushBtn.disabled = true;
+  pushBtn.textContent = "Enabling…";
   try {
     await enablePush();
   } catch (error) {
     console.error("[TUSDIO push]", error);
-    showStatus(`Could not enable notifications: ${error.message || "unknown error"}`);
+    setStatus(pushStatus, error.message || "Could not enable notifications.", "warn");
+    announce(error.message || "Could not enable notifications.");
   } finally {
-    pushBtn.disabled = false;
+    pushBusy = false;
+    refreshPushUI();
   }
 });
 
-onAuthStateChanged(auth, (user) => {
-  pushBtn.hidden = !user;
-  if (!user) pushBtn.textContent = "Sign in to enable notifications";
-});
+onAuthStateChanged(auth, (user) => refreshPushUI(user));
+
+if ("permissions" in navigator && navigator.permissions?.query) {
+  navigator.permissions.query({ name: "notifications" }).then((permission) => {
+    permission.onchange = () => refreshPushUI();
+  }).catch(() => {});
+}
+
+refreshInstallUI();
+refreshPushUI();
+console.log("[TUSDIO] Device & Notifications module initialized.");
