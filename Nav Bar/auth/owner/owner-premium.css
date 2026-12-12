@@ -1,4 +1,3 @@
-
 /* ============================================================================
    TUSDIO OWNER — PREMIUM LAYER
    Load AFTER owner.css. Pure refinement: same dark glass language, calmer
@@ -975,31 +974,98 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 
 
 /* =========================================================
-   MOBILE SIDEBAR — SAFE SPACE BELOW FIXED HEADER
-   Prevent the first menu group from sitting underneath the
-   fixed top bar; keep the drawer clear of the bottom tab bar.
+   MOBILE SIDEBAR — iPHONE SCROLL FIX
+   - Drawer sits between the fixed top bar and the bottom tab bar
+     and scrolls on its own (touch-action: pan-y + contained overscroll).
+   - No backdrop-filter on the scroll container (WebKit freezes
+     momentum scrolling on blurred scrollers); the background is
+     already ~opaque so the look is unchanged.
+   - Opens with transform instead of animating `left`, which keeps
+     the scroll layer on the GPU and avoids jank on iOS.
+   - While the drawer is open the page behind is locked so swipes
+     can never scroll the dashboard instead of the menu.
    ========================================================= */
 @media (max-width: 900px) {
+  /* `overflow-x:hidden` on both html and body makes body its own scroll
+     container on iOS and steals touches from fixed scrollers. `clip`
+     hides sideways overflow without creating a scroll container
+     (older browsers ignore it and keep the `hidden` line above). */
+  html,
+  body {
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  /* Page behind the drawer stays put while the menu is open. */
+  html.tusdio-nav-open,
+  body.tusdio-nav-open {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
   .sidebar {
     box-sizing: border-box;
     position: fixed;
     top: calc(70px + env(safe-area-inset-top, 0px));
     bottom: calc(70px + env(safe-area-inset-bottom, 0px));
-    left: -260px;
+    left: 0;
+    width: 240px;
+
+    /* ROOT CAUSE of "menu can't scroll": owner.css gives .sidebar
+       `align-self: flex-start`, and because the sidebar is a child of a
+       flex container that makes the fixed drawer shrink to its full
+       content height (~1700px). It then runs off the bottom of the
+       screen behind the tab bar and never overflows, so there is
+       nothing to scroll. `auto` lets top + bottom size it to the screen. */
+    align-self: auto;
     height: auto;
-    max-height: none;
-    padding: 18px 12px 24px;
+    min-height: 0;
+    /* Safety cap: even if something re-introduces the shrink-to-content
+       behaviour, the drawer can never be taller than the space between
+       the top bar and the tab bar, so it always scrolls. */
+    max-height: calc(100vh - 140px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 140px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 18px 12px 28px;
+
+    /* The scroller */
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
+    overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+
+    /* Solid surface instead of a blurred one */
+    background: rgb(5, 5, 5);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+
+    /* Slide in with transform (replaces the old `left` animation) */
+    transform: translate3d(-110%, 0, 0);
+    transition: transform 0.3s ease;
+    will-change: transform;
   }
 
-  .sidebar.show { left: 0; }
+  .sidebar.show {
+    left: 0;
+    transform: translate3d(0, 0, 0);
+  }
 
   .sidebar-nav {
     padding-top: 4px;
     padding-bottom: 12px;
+  }
+
+  /* Keep every row full height so the scroller measures them correctly */
+  .sidebar-group,
+  .sidebar-group-label,
+  .side-link {
+    flex-shrink: 0;
+  }
+
+  /* Dimmed area: swallow touches instead of scrolling the page */
+  .sidebar-overlay {
+    touch-action: none;
   }
 
   .side-link .side-ico {
@@ -1020,9 +1086,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   .sidebar {
     top: calc(70px + env(safe-area-inset-top, 0px));
     bottom: calc(70px + env(safe-area-inset-bottom, 0px));
-    padding: 16px 11px 22px;
+    padding: 16px 11px 26px;
   }
 
   .sidebar-group { margin-bottom: 10px; }
   .sidebar-group-label { margin-top: 5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar { transition: none; }
 }
