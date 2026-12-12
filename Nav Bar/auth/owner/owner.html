@@ -121,6 +121,7 @@
           <button class="side-link" data-tab="owners" type="button"><span class="side-ico">🛡️</span>Owners &amp; Roles</button>
           <button class="side-link" data-tab="activity" type="button"><span class="side-ico">📜</span>Audit Logs</button>
           <button class="side-link" data-tab="settings" type="button"><span class="side-ico">🛠️</span>Settings</button>
+          <button class="side-link" data-tab="deviceSettings" type="button"><span class="side-ico" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"></rect><path d="M10 18.2h4"></path><path d="M9.5 5.5h5"></path></svg></span>Device &amp; Notifications</button>
         </div>
 
         <div class="sidebar-group sidebar-group-legacy">
@@ -1024,6 +1025,57 @@
             <p id="settingsMessage" class="save-message"></p>
           </form>
         </div>
+      </section>
+
+      <!-- DEVICE & NOTIFICATIONS -->
+      <section class="tab-panel" data-tab-panel="deviceSettings">
+        <div class="panel-title-row">
+          <div>
+            <p class="eyebrow">Admin / Device</p>
+            <h2>Device &amp; Notifications</h2>
+            <p class="device-page-intro">Manage TUSDIO installation and push notifications for this device.</p>
+          </div>
+        </div>
+
+        <div class="device-settings-grid">
+          <article class="card glass device-settings-card">
+            <div class="device-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="6" y="2.75" width="12" height="18.5" rx="2.2"/><path d="M10 18h4"/></svg>
+            </div>
+            <div class="device-card-copy">
+              <p class="device-card-kicker">APP EXPERIENCE</p>
+              <h3>Install TUSDIO</h3>
+              <p>Add TUSDIO to your Home Screen or install it as an app for quicker access.</p>
+            </div>
+            <div class="device-card-status" id="tusdioInstallStatus" aria-live="polite">Checking installation…</div>
+            <button class="save-btn device-action-btn" type="button" id="tusdioInstallBtn" hidden>Install TUSDIO</button>
+            <p class="device-help" id="tusdioInstallHelp">Installation options depend on your browser and device.</p>
+          </article>
+
+          <article class="card glass device-settings-card">
+            <div class="device-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>
+            </div>
+            <div class="device-card-copy">
+              <p class="device-card-kicker">STAY UPDATED</p>
+              <h3>Push Notifications</h3>
+              <p>Allow this device to receive TUSDIO updates about your workspace.</p>
+            </div>
+            <div class="device-card-status" id="tusdioPushStatus" aria-live="polite">Checking notification status…</div>
+            <button class="save-btn device-action-btn" type="button" id="tusdioPushBtn" hidden>Enable notifications</button>
+            <p class="device-help" id="tusdioPushHelp">You can change notification permissions later in your device or browser settings.</p>
+          </article>
+        </div>
+
+        <div class="card glass device-note-card">
+          <div class="device-note-icon" aria-hidden="true">ⓘ</div>
+          <div>
+            <h3>About device permissions</h3>
+            <p>Installation and notification permissions are managed separately. Installing TUSDIO does not automatically enable notifications. On iPhone, web push notifications require the installed Home Screen app and a supported iOS version.</p>
+          </div>
+        </div>
+
+        <p class="device-settings-feedback" id="tusdioDeviceFeedback" role="status" aria-live="polite"></p>
       </section>
 
       <!-- OWNERS -->
