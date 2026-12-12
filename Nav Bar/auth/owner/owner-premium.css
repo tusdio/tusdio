@@ -1,3 +1,4 @@
+
 /* ============================================================================
    TUSDIO OWNER — PREMIUM LAYER
    Load AFTER owner.css. Pure refinement: same dark glass language, calmer
@@ -290,4 +291,738 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   .cat-add { flex-wrap: wrap; }
   .cat-add-input { flex-basis: 100%; }
   .cat-add-save, .cat-add-cancel { flex: 1; }
+}
+
+
+/* =========================================================
+   TUSDIO — iPHONE 13 PRO RESPONSIVE FIX
+   Target viewport: 390px × 844px
+   ========================================================= */
+
+@media screen and (max-width: 600px) {
+
+  html {
+    width: 100%;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+    padding: 0;
+  }
+
+  /* SAFE AREA + TOP NAVIGATION */
+
+  header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: 10px;
+    z-index: 1100;
+  }
+
+  .nav-shell {
+    width: 100%;
+    max-width: 100%;
+    min-height: 58px;
+    padding: 0 16px;
+    gap: 9px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .topbar-left {
+    min-width: 0;
+    flex: 1;
+    gap: 10px;
+  }
+
+  .menu-toggle {
+    display: block;
+    flex-shrink: 0;
+    font-size: 25px;
+    padding: 4px;
+  }
+
+  .logo {
+    font-size: 27px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+
+  .topbar-tag,
+  .owner-chip {
+    display: none !important;
+  }
+
+  .topbar-right {
+    flex-shrink: 0;
+    gap: 9px;
+  }
+
+  .bell-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
+  }
+
+  .nav-user-btn {
+    padding: 10px 15px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* MAIN PAGE POSITION */
+
+  .owner-shell {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100vh;
+    padding-top: calc(78px + env(safe-area-inset-top, 0px));
+    margin: 0;
+  }
+
+  .owner-main {
+    width: 100%;
+    min-width: 0;
+    padding: 20px 13px
+      calc(110px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* DASHBOARD HEADING */
+
+  .overview-topbar {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    margin-bottom: 20px;
+  }
+
+  .overview-eyebrow {
+    font-size: 11px;
+    letter-spacing: 1.8px;
+    margin-bottom: 9px;
+  }
+
+  .overview-topbar h2 {
+    font-size: clamp(25px, 7vw, 32px);
+    line-height: 1.2;
+    letter-spacing: -0.8px;
+  }
+
+  .overview-topbar p {
+    font-size: 14px;
+    margin-top: 7px;
+  }
+
+  /* ACTION BUTTONS */
+
+  .overview-actions {
+    width: 100%;
+    display: flex;
+    gap: 9px;
+  }
+
+  .overview-action-btn {
+    flex: 1;
+    min-width: 0;
+    height: 55px;
+    border-radius: 15px;
+    font-size: 15px;
+  }
+
+  .overview-icon-btn {
+    width: 55px;
+    height: 55px;
+    flex-shrink: 0;
+    border-radius: 15px;
+  }
+
+  /* KPI CARDS */
+
+  .tusdio-dashboard-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+    margin-bottom: 20px;
+  }
+
+  .dashboard-stat {
+    width: 100%;
+    min-width: 0;
+    min-height: 125px;
+    padding: 17px 15px;
+    border-radius: 21px;
+    overflow: hidden;
+  }
+
+  .stat-top {
+    gap: 5px;
+    font-size: 14px;
+  }
+
+  .stat-icon {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+
+  .dashboard-stat strong {
+    display: block;
+    font-size: clamp(19px, 5.4vw, 25px);
+    line-height: 1.25;
+    margin-top: 10px;
+    white-space: nowrap;
+    letter-spacing: -0.7px;
+  }
+
+  .stat-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 10px;
+    margin-top: 10px;
+    line-height: 1.4;
+  }
+
+  /* ANALYTICS */
+
+  .dashboard-main-grid,
+  .dashboard-bottom-grid,
+  .dashboard-attention {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .dashboard-card {
+    width: 100%;
+    min-width: 0;
+    border-radius: 21px;
+  }
+
+  .dashboard-card-head {
+    padding: 19px 17px 12px;
+  }
+
+  .dashboard-card-head h3 {
+    font-size: 19px;
+  }
+
+  .dashboard-kicker {
+    font-size: 11px;
+  }
+
+  .revenue-card {
+    min-height: 340px;
+  }
+
+  .revenue-chart-wrap {
+    width: 100%;
+    height: 250px;
+    padding: 14px 12px;
+    overflow: hidden;
+  }
+
+  .chart-y-axis {
+    flex-shrink: 0;
+  }
+
+  .revenue-chart {
+    min-width: 0;
+    flex: 1;
+  }
+
+  /* FLOATING ACTION BUTTON */
+
+  .fab-btn {
+    width: 58px;
+    height: 58px;
+    right: 18px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    z-index: 1050;
+  }
+
+  /* BOTTOM NAVIGATION */
+
+  .mobile-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    min-height: 70px;
+    padding: 7px 5px
+      calc(7px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    z-index: 1200;
+    background: rgba(6, 6, 6, 0.97);
+    border-top: 1px solid rgba(255,255,255,0.12);
+  }
+
+  .mtab-link {
+    min-width: 0;
+    flex: 1;
+    min-height: 55px;
+    border-radius: 14px;
+    gap: 5px;
+  }
+
+  .mtab-ico {
+    font-size: 21px;
+  }
+
+  .mtab-label {
+    font-size: 12px;
+  }
+
+  /* PREVENT CONTENT HIDING BEHIND NAVIGATION */
+
+  .tab-panel {
+    padding-bottom: 15px;
+  }
+
+  .dashboard-reviews {
+    margin-bottom: 20px;
+  }
+
+  .sidebar {
+    z-index: 1300;
+  }
+
+}
+
+/* SMALLER IPHONES */
+
+@media screen and (max-width: 375px) {
+
+  .owner-main {
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+
+  .dashboard-stat {
+    padding: 13px 11px;
+  }
+
+  .dashboard-stat strong {
+    font-size: 18px;
+  }
+
+  .stat-top {
+    font-size: 12px;
+  }
+
+  .stat-bottom {
+    font-size: 9px;
+  }
+
+}
+
+
+/* =========================================================
+   TUSDIO — FINAL MOBILE POLISH
+   iPhone 13 Pro | 390 × 844
+   ========================================================= */
+
+@media screen and (max-width: 600px) {
+
+  /* TOP NAVIGATION */
+
+  .nav-shell {
+    overflow: visible;
+  }
+
+  .cmdk-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    flex-shrink: 0;
+  }
+
+  .cmdk-label,
+  .cmdk-kbd {
+    display: none !important;
+  }
+
+  .cmdk-ico .ui-ico {
+    width: 19px;
+    height: 19px;
+  }
+
+  .logo {
+    font-size: 26px;
+  }
+
+  .nav-user-area {
+    flex-shrink: 0;
+  }
+
+  /* MAIN DASHBOARD */
+
+  .dashboard-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 13px;
+  }
+
+  .dashboard-side-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 12px;
+  }
+
+  .dashboard-bottom-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 13px;
+  }
+
+  .dashboard-attention {
+    width: 100%;
+  }
+
+  .dashboard-card {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* CHART */
+
+  .revenue-chart-wrap {
+    width: 100%;
+    min-width: 0;
+    height: 245px;
+    padding: 12px 9px;
+  }
+
+  .chart-bars {
+    gap: 4px;
+  }
+
+  .chart-bar {
+    width: 5px;
+  }
+
+  .chart-months {
+    font-size: 6px;
+  }
+
+  /* BOTTOM NAVIGATION */
+
+  .mobile-tabbar {
+    box-sizing: border-box;
+    height: calc(70px + env(safe-area-inset-bottom, 0px));
+    min-height: 0;
+    padding: 5px 5px
+      calc(5px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mtab-link {
+    height: 55px;
+    min-height: 55px;
+  }
+
+  .owner-main {
+    padding-bottom: calc(
+      100px + env(safe-area-inset-bottom, 0px)
+    );
+  }
+
+  /* FLOATING BUTTON */
+
+  .fab-btn {
+    bottom: calc(
+      84px + env(safe-area-inset-bottom, 0px)
+    );
+  }
+
+}
+
+@media screen and (max-width: 375px) {
+
+  .logo {
+    font-size: 23px;
+  }
+
+  .topbar-left,
+  .topbar-right {
+    gap: 7px;
+  }
+
+  .bell-btn,
+  .cmdk-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
+
+}
+
+
+/* =========================================================
+   TUSDIO — CURRENT REVIEW IMAGE FIX
+   iPhone 13 Pro and other small screens
+   Keep the complete image visible without unwanted cropping.
+   ========================================================= */
+
+@media screen and (max-width: 430px) {
+
+  .current-review-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 18px;
+  }
+
+  .current-review-media {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #080808;
+  }
+
+  .current-review-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+    object-position: center center;
+  }
+
+}
+
+
+/* =========================================================
+   TUSDIO — DEVICE & NOTIFICATIONS PAGE
+   Responsive from compact phones through desktop.
+   ========================================================= */
+
+.device-page-intro {
+  margin-top: 7px;
+  color: var(--ui-text-dim, #8b8e99);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.device-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.device-settings-card {
+  min-width: 0;
+  min-height: 300px;
+  padding: clamp(18px, 2.4vw, 28px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 15px;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
+}
+
+.device-card-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 15px;
+  background: rgba(255,255,255,.045);
+  color: #d9deef;
+}
+
+.device-card-icon svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.device-card-copy { min-width: 0; }
+.device-card-kicker {
+  margin: 0 0 7px;
+  color: var(--ui-text-mute, #6d707b);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+}
+.device-card-copy h3 {
+  margin: 0 0 8px;
+  color: #f5f5f7;
+  font-size: 20px;
+  font-weight: 450;
+  letter-spacing: -.35px;
+}
+.device-card-copy p {
+  max-width: 440px;
+  margin: 0;
+  color: #9295a0;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.device-card-status {
+  width: 100%;
+  min-height: 38px;
+  margin-top: auto;
+  padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,.075);
+  border-radius: 11px;
+  background: rgba(255,255,255,.025);
+  color: #b8bbc5;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.device-card-status.is-good { color: #83d5a5; border-color: rgba(105,205,145,.22); background: rgba(105,205,145,.055); }
+.device-card-status.is-warn { color: #e5bd7b; border-color: rgba(229,189,123,.2); background: rgba(229,189,123,.045); }
+.device-card-status.is-bad { color: #f09b9b; border-color: rgba(240,155,155,.2); background: rgba(240,155,155,.045); }
+
+.device-action-btn {
+  width: 100%;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.device-action-btn[hidden] { display: none !important; }
+.device-action-btn:disabled { opacity: .55; cursor: wait; }
+.device-help {
+  margin: -5px 0 0;
+  color: #70737e;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.device-note-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-top: 16px;
+  padding: 18px;
+}
+.device-note-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  background: rgba(124,155,255,.12);
+  color: #a9bbff;
+}
+.device-note-card h3 { margin: 1px 0 5px; font-size: 13px; font-weight: 600; }
+.device-note-card p { margin: 0; color: #858995; font-size: 12px; line-height: 1.65; }
+.device-settings-feedback { min-height: 18px; margin: 12px 2px 0; color: #8fbd9e; font-size: 12px; }
+
+@media (max-width: 760px) {
+  .device-settings-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .device-settings-card { min-height: 0; padding: 20px; gap: 13px; }
+  .device-card-copy h3 { font-size: 19px; }
+  .device-note-card { margin-top: 12px; padding: 15px; }
+}
+
+@media (max-width: 430px) {
+  .device-page-intro { max-width: 34ch; font-size: 13px; }
+  .device-settings-grid { gap: 11px; }
+  .device-settings-card { padding: 17px; border-radius: 17px; }
+  .device-card-icon { width: 43px; height: 43px; border-radius: 13px; }
+  .device-card-copy h3 { font-size: 18px; }
+  .device-card-copy p { font-size: 12.5px; }
+  .device-action-btn { min-height: 48px; font-size: 13px; }
+  .device-note-card { gap: 10px; }
+  .device-note-card p { font-size: 11.5px; }
+}
+
+@media (max-width: 360px) {
+  .device-settings-card { padding: 15px; }
+  .device-card-status { font-size: 11px; }
+}
+
+
+/* =========================================================
+   MOBILE SIDEBAR — SAFE SPACE BELOW FIXED HEADER
+   Prevent the first menu group from sitting underneath the
+   fixed top bar; keep the drawer clear of the bottom tab bar.
+   ========================================================= */
+@media (max-width: 900px) {
+  .sidebar {
+    box-sizing: border-box;
+    position: fixed;
+    top: calc(70px + env(safe-area-inset-top, 0px));
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    left: -260px;
+    height: auto;
+    max-height: none;
+    padding: 18px 12px 24px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sidebar.show { left: 0; }
+
+  .sidebar-nav {
+    padding-top: 4px;
+    padding-bottom: 12px;
+  }
+
+  .side-link .side-ico {
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+  }
+
+  .side-link .side-ico .ui-ico {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (max-width: 430px) {
+  .sidebar {
+    top: calc(70px + env(safe-area-inset-top, 0px));
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    padding: 16px 11px 22px;
+  }
+
+  .sidebar-group { margin-bottom: 10px; }
+  .sidebar-group-label { margin-top: 5px; }
 }
