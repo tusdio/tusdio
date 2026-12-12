@@ -28,6 +28,15 @@ if (menuToggle && nav) {
         nav.classList.toggle("active");
         const isExpanded = nav.classList.contains("active");
         menuToggle.setAttribute("aria-expanded", String(isExpanded));
+        menuToggle.setAttribute("aria-label", isExpanded ? "Close navigation menu" : "Open navigation menu");
+        logEvent("freebie_mobile_menu", { action: isExpanded ? "open" : "close" });
+    });
+
+    nav.addEventListener("click", (event) => {
+        if (!event.target.closest("a")) return;
+        nav.classList.remove("active");
+        menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.setAttribute("aria-label", "Open navigation menu");
     });
 }
 
@@ -85,8 +94,14 @@ function logEvent(name, extra = {}) {
 function logCategoryFilter(category) { logEvent("freebie_category_filter", { category }); }
 
 function logSearchQuery(query, resultsCount) {
-    if (!query.trim()) return;
-    logEvent("freebie_search", { query: query.trim(), resultsCount });
+    const cleanQuery = String(query || "").trim();
+    if (!cleanQuery) return;
+    // Do not send the actual search text to analytics; it may contain personal information.
+    logEvent("freebie_search", {
+        query_length: cleanQuery.length,
+        results_count: Number(resultsCount) || 0,
+        category: currentFilter || "all"
+    });
 }
 
 function logLoadMore(category, newVisibleCount) { logEvent("freebie_load_more", { category, newVisibleCount }); }
@@ -750,9 +765,19 @@ function setupLoadMore() {
    RESULTS COUNT
    ========================================================= */
 
+let lastZeroResultState = null;
 function updateResultsCount(count) {
     const el = getElement("resultsCount");
     if (!el) return;
+
+    const isEmpty = Number(count) === 0;
+    if (isEmpty !== lastZeroResultState) {
+        if (isEmpty) logEvent("freebie_no_results", {
+            category: currentFilter || "all",
+            has_search: Boolean(currentSearch)
+        });
+        lastZeroResultState = isEmpty;
+    }
 
     if (showSavedOnly) {
         el.textContent = `${count} saved resource${count === 1 ? "" : "s"}`;
@@ -827,6 +852,7 @@ function setupSort() {
     select.addEventListener("change", () => {
         currentSort = select.value;
         try { localStorage.setItem(STORAGE_KEYS.sort, currentSort); } catch { /* ignore */ }
+        logEvent("freebie_sort", { sort_method: currentSort, category: currentFilter || "all" });
         visibleCount = PAGE_SIZE;
         loadFreebies(currentFilter, currentSearch, false);
     });
@@ -847,6 +873,7 @@ function setupViewToggle() {
     function applyView(view) {
         currentView = view;
         try { localStorage.setItem(STORAGE_KEYS.view, view); } catch { /* ignore */ }
+        logEvent("freebie_view_change", { view });
         container.classList.toggle("list-view", view === "list");
         gridBtn.classList.toggle("active", view === "grid");
         listBtn.classList.toggle("active", view === "list");
@@ -871,6 +898,7 @@ function filterFreebies(tag) {
 
 function toggleSavedView() {
     showSavedOnly = !showSavedOnly;
+    logEvent("freebie_saved_filter", { enabled: showSavedOnly });
     visibleCount = PAGE_SIZE;
     loadFreebies(currentFilter, currentSearch, false);
     updateFilterButtons();
@@ -1078,6 +1106,11 @@ function openFreebieDetails(index) {
     const wasOpen = !!getElement("freebieDetails") && getElement("freebieDetails").style.display === "block";
 
     currentIndex = index;
+    logEvent("freebie_resource_view", {
+        resource_title: freebie.title || "Untitled",
+        resource_category: (freebie.tags && freebie.tags[0]) || "Uncategorized",
+        resource_id: index
+    });
 
     const browse = getElement("freebieBrowse");
     const details = getElement("freebieDetails");
@@ -1530,20 +1563,34 @@ function setupScrollDepthTracking() {
 }
 
 function setupSessionTracking() {
-    const startTime = Date.now();
-    let logged = false;
+    let activeSince = document.visibilityState === "visible" ? Date.now() : null;
+    let activeMilliseconds = 0;
+    let sent = false;
+
+    function pauseSession() {
+        if (activeSince !== null) {
+            activeMilliseconds += Date.now() - activeSince;
+            activeSince = null;
+        }
+    }
+
+    function resumeSession() {
+        if (!sent && activeSince === null && document.visibilityState === "visible") {
+            activeSince = Date.now();
+        }
+    }
 
     function sendSession() {
-        if (logged) return;
-        logged = true;
-        const seconds = Math.round((Date.now() - startTime) / 1000);
-        logSessionEnd(seconds);
+        if (sent) return;
+        pauseSession();
+        sent = true;
+        logSessionEnd(Math.round(activeMilliseconds / 1000));
     }
 
     document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "hidden") sendSession();
+        if (document.visibilityState === "hidden") pauseSession();
+        else resumeSession();
     });
-
     window.addEventListener("pagehide", sendSession);
 }
 
