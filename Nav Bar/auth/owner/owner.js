@@ -507,7 +507,10 @@ document.querySelectorAll("[data-tab]").forEach((el) => {
 });
 
 function openMobileSidebar() {
-  sidebar?.classList.add("show");
+  if (sidebar) {
+    sidebar.scrollTop = 0;
+    sidebar.classList.add("show");
+  }
   sidebarOverlay?.classList.add("show");
 }
 function closeMobileSidebar() {
@@ -4896,7 +4899,7 @@ function renderActivity() {
 const ROLES = ["SUPER_ADMIN", "ADMIN", "PROJECT_MANAGER", "DESIGNER", "DEVELOPER", "FINANCE", "VIEWER"];
 const ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"];
 const FINANCE_ROLES = ["SUPER_ADMIN", "ADMIN", "FINANCE"];
-const RESTRICTED_TABS = { owners: ADMIN_ROLES, financeOverview: FINANCE_ROLES, invoices: FINANCE_ROLES, payments: FINANCE_ROLES, expenses: FINANCE_ROLES, profitability: FINANCE_ROLES, settings: ADMIN_ROLES };
+const RESTRICTED_TABS = { owners: ADMIN_ROLES, financeOverview: FINANCE_ROLES, invoices: FINANCE_ROLES, payments: FINANCE_ROLES, expenses: FINANCE_ROLES, profitability: FINANCE_ROLES, settings: ADMIN_ROLES, deviceSettings: ADMIN_ROLES };
 let currentOwnerRole = "VIEWER";
 
 async function computeCurrentOwnerRole(email) {
