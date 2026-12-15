@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -94,6 +93,7 @@
           <button class="side-link" data-tab="tasks" type="button"><span class="side-ico">✅</span>Tasks</button>
           <button class="side-link" data-tab="time" type="button"><span class="side-ico">⏱️</span>Time Tracking</button>
           <button class="side-link" data-tab="team" type="button"><span class="side-ico">🧑‍🤝‍🧑</span>Team</button>
+          <button class="side-link" data-tab="freelancers" type="button"><span class="side-ico">🧑‍💻</span>Freelancers</button>
           <button class="side-link" data-tab="activity" type="button"><span class="side-ico">🔔</span>Activity</button>
         </div>
 
@@ -705,6 +705,44 @@
         </div>
 
         <div id="teamList" class="clients-grid"></div>
+      </section>
+
+      <!-- FREELANCERS -->
+      <section class="tab-panel" data-tab-panel="freelancers">
+        <div class="panel-title-row">
+          <div><p class="eyebrow">Operations</p><h2>Freelancers</h2></div>
+          <button class="save-btn" id="newFreelancerBtn" type="button">+ Add Freelancer</button>
+        </div>
+
+        <div class="card glass" id="freelancerFormCard" hidden>
+          <div class="card-head"><h3 id="freelancerFormTitle">Add a Freelancer</h3></div>
+          <form id="freelancerForm" class="owner-form">
+            <div class="form-grid">
+              <div class="field"><label>Name</label><input type="text" id="flName" required /></div>
+              <div class="field"><label>What they do</label><input type="text" id="flRole" placeholder="Video editor, 3D artist…" required /></div>
+              <div class="field"><label>Phone / WhatsApp</label><input type="text" id="flPhone" placeholder="+91…" /></div>
+              <div class="field"><label>Email</label><input type="email" id="flEmail" /></div>
+              <div class="field"><label>Portfolio link</label><input type="text" id="flPortfolio" placeholder="https://…" /></div>
+              <div class="field"><label>Other link (Instagram, Behance, Drive)</label><input type="text" id="flOther" placeholder="https://…" /></div>
+              <div class="field"><label>Rate</label><input type="text" id="flRate" placeholder="₹500 / reel" /></div>
+              <div class="field"><label>Availability</label><input type="text" id="flAvailability" placeholder="Weekends, 2 day delivery…" /></div>
+            </div>
+            <div class="field"><label>Skills (comma separated)</label><input type="text" id="flSkills" placeholder="Premiere Pro, motion graphics, logo design" /></div>
+            <div class="field"><label>What they're capable of / notes</label><textarea id="flNotes" rows="3" placeholder="Past work, strengths, how to brief them…"></textarea></div>
+            <div class="owner-actions">
+              <button type="submit" class="save-btn" id="freelancerSaveBtn">Save Freelancer</button>
+              <button type="button" class="btn-secondary" id="freelancerCancelBtn">Cancel</button>
+            </div>
+            <p id="freelancerMessage" class="save-message"></p>
+          </form>
+        </div>
+
+        <div class="toolbar">
+          <input type="text" id="freelancerSearch" placeholder="Search by name, role, skill, or notes…" class="search-input" />
+          <div class="chip-row" id="freelancerSkillChips"></div>
+        </div>
+
+        <div id="freelancersList" class="clients-grid"></div>
       </section>
 
       <!-- FINANCE OVERVIEW -->
@@ -1568,6 +1606,8 @@
   <!-- Companion module: live sign-ins, invoices → client, payment confirmation -->
   <script type="module" src="owner-sync.js"></script>
   <script type="module" src="owner-premium.js"></script>
+  <!-- Freelancers tab -->
+  <script type="module" src="owner-freelancers.js"></script>
 
   
 </body>
