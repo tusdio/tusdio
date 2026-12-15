@@ -51,6 +51,7 @@ const ICONS = {
   activity: '<path d="M3 12h4l2.5-7 5 14 2.5-7h4"/>',
   wallet: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a1.5 1.5 0 0 1 1.5 1.5V9"/><path d="M4 7.5V17a2 2 0 0 0 2 2h12.5a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="13.5" r="1" fill="currentColor"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  briefcase: '<rect x="3" y="7.5" width="18" height="12" rx="2.2"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5"/><path d="M3 13h18"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>'
 };
 
@@ -62,7 +63,7 @@ const NAV_ICON = {
   overview: "home", calendar: "calendar", leads: "target", pipeline: "kanban",
   followups: "clock", proposals: "fileText", contracts: "pen", clients: "users",
   projects: "folder", messages: "message", requests: "inbox", files: "files",
-  reviews: "star", tasks: "checkSquare", time: "timer", team: "user",
+  reviews: "star", tasks: "checkSquare", time: "timer", team: "user", freelancers: "briefcase",
   activity: "bell", audit: "list", financeOverview: "dashboard", invoices: "receipt",
   payments: "card", expenses: "trendDown", profitability: "pie",
   websiteIntelligence: "globe", leadSources: "radio", freebieDownloads: "gift",
@@ -406,11 +407,61 @@ async function loadRemoteCategories() {
 }
 
 /* ============================================================
+   4) MOBILE SIDEBAR SCROLL (iPhone)
+   - Locks the page behind the drawer while it is open.
+   - Stops swipes on the dimmed area from scrolling the page.
+   - Keeps the drawer scroll from chaining into the page on iOS
+     versions without overscroll-behavior support (the 1px
+     boundary nudge), so it always scrolls up and down.
+   Works with owner.js's open/close code by watching the
+   `show` class; nothing in owner.js needs to change.
+============================================================ */
+function initMobileSidebarScroll() {
+  const sidebar = document.getElementById("sidebar");
+  const overlay = document.getElementById("sidebarOverlay");
+  if (!sidebar) return;
+
+  const root = document.documentElement;
+  const mq = window.matchMedia("(max-width: 900px)");
+
+  const syncLock = () => {
+    const open = mq.matches && sidebar.classList.contains("show");
+    root.classList.toggle("tusdio-nav-open", open);
+    document.body.classList.toggle("tusdio-nav-open", open);
+  };
+
+  new MutationObserver(syncLock).observe(sidebar, {
+    attributes: true,
+    attributeFilter: ["class"]
+  });
+  if (mq.addEventListener) mq.addEventListener("change", syncLock);
+  else if (mq.addListener) mq.addListener(syncLock);
+  syncLock();
+
+  // Dimmed area: never let a swipe reach the page underneath.
+  overlay?.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+
+  // Drawer: nudge off the exact top/bottom edge before a gesture starts so
+  // iOS keeps the touch inside the drawer instead of passing it to the page.
+  sidebar.addEventListener("touchstart", () => {
+    const max = sidebar.scrollHeight - sidebar.clientHeight;
+    if (max <= 0) return;
+    if (sidebar.scrollTop <= 0) sidebar.scrollTop = 1;
+    else if (sidebar.scrollTop >= max) sidebar.scrollTop = max - 1;
+  }, { passive: true });
+
+  // If the drawer is longer than the screen, make sure a dragged touch
+  // that starts on a row still scrolls (rows are buttons).
+  sidebar.addEventListener("touchmove", (e) => e.stopPropagation(), { passive: true });
+}
+
+/* ============================================================
    INIT
 ============================================================ */
 iconizeStatic();
 iconizeDynamic();
 initNavGroups();
+initMobileSidebarScroll();
 CATEGORY_FIELDS.forEach(setupCategoryField);
 
 onAuthStateChanged(auth, (user) => {
