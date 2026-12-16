@@ -12,6 +12,9 @@ import {
   updateDoc,
   writeBatch,
   onSnapshot,
+  query,
+  orderBy,
+  limit,
   arrayUnion,
   increment
 } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
@@ -154,7 +157,7 @@ function start() {
   }, (err) => console.error(TAG, "clients listener", err));
 
   /* users — optional collection some login flows write to */
-  onSnapshot(collection(db, "users"), (snap) => {
+  onSnapshot(query(collection(db, "users"), orderBy("lastLoginAt", "desc"), limit(200)), (snap) => {
     users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     usersReadable = true;
     renderSignups();
@@ -162,7 +165,7 @@ function start() {
 
   /* freebie logins — read WITHOUT orderBy so docs missing `createdAt`
      are not silently dropped the way an orderBy query drops them */
-  onSnapshot(collection(db, "freebie_logins"), (snap) => {
+  onSnapshot(query(collection(db, "freebie_logins"), orderBy("createdAt", "desc"), limit(200)), (snap) => {
     freebieLogins = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     if (ready.freebie && !snap.metadata.hasPendingWrites && snap.docChanges().some((c) => c.type === "added")) refresh("logins");
     ready.freebie = true;
