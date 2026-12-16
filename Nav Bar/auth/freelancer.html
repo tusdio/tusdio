@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Freelancer Dashboard | TUSDIO</title>
+  <link rel="stylesheet" href="users.css" />
+  <link rel="stylesheet" href="freelancer.css" />
+</head>
+<body>
+  <div class="bg-blur blur-1"></div>
+  <div class="bg-blur blur-2"></div>
+  <div class="bg-blur blur-3"></div>
+
+  <header>
+    <div class="container">
+      <a href="../../index.html" class="logo-link"><h1 class="logo">TUSDIO.</h1></a>
+      <nav id="mainNav">
+        <ul class="nav-links">
+          <li class="nav-user-area"><div class="nav-user-box">
+            <span class="nav-user-name" id="flNavName">Freelancer</span>
+            <button id="flLogoutBtn" class="nav-user-btn" type="button">Logout</button>
+          </div></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <div class="status-strip glass">
+      <div class="status-strip-left"><span class="status-dot" id="flDot"></span><span id="flSync">Connecting…</span></div>
+    </div>
+
+    <section class="welcome-card glass">
+      <div class="welcome-copy">
+        <p class="eyebrow">Freelancer workspace</p>
+        <h2 id="flWelcome">Loading…</h2>
+        <p class="subtext">Your assigned jobs, deadlines, feedback and payments from TUSDIO — all in one place.</p>
+      </div>
+      <div class="welcome-side">
+        <div class="mini-stat"><span>Role</span><strong id="flRoleText">—</strong></div>
+        <div class="mini-stat"><span>Usual rate</span><strong id="flRateText">—</strong></div>
+      </div>
+    </section>
+
+    <section class="overview-grid">
+      <div class="overview-card glass"><p>Active jobs</p><h3 id="stActive">0</h3></div>
+      <div class="overview-card glass"><p>Under review</p><h3 id="stReview">0</h3></div>
+      <div class="overview-card glass"><p>Approved, awaiting payment</p><h3 id="stDue">₹0</h3></div>
+      <div class="overview-card glass"><p>Total paid</p><h3 id="stPaid">₹0</h3></div>
+    </section>
+
+    <section class="panel glass">
+      <div class="panel-head">
+        <p class="eyebrow">Your work</p><h3>Jobs</h3>
+      </div>
+      <div class="fl-tabs" id="flTabs">
+        <button type="button" class="fl-tab is-active" data-f="active">Active</button>
+        <button type="button" class="fl-tab" data-f="review">In review</button>
+        <button type="button" class="fl-tab" data-f="done">Completed</button>
+      </div>
+      <div id="flJobs" class="fl-jobs"></div>
+    </section>
+  </main>
+
+  <script type="module" src="freelancer.js"></script>
+</body>
+</html>
