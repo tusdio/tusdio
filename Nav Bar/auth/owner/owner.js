@@ -4511,9 +4511,16 @@ const websiteIntelTypeChips = document.getElementById("websiteIntelTypeChips");
 let websiteIntelRange = "all";
 let websiteIntelType = "all";
 
-async function loadWebsiteIntel() {
+let websiteIntelLoadedAt = 0;
+async function loadWebsiteIntel(force = false) {
+  // Reads cost money: reuse the last result for 5 minutes unless forced.
+  if (!force && websiteIntelLoadedAt && Date.now() - websiteIntelLoadedAt < 300000) {
+    if (activeTab === "websiteIntelligence") renderWebsiteIntel();
+    return;
+  }
+  websiteIntelLoadedAt = Date.now();
   try {
-    const q = query(collection(db, "analytics_events"), orderBy("timestamp", "desc"), limit(500));
+    const q = query(collection(db, "analytics_events"), orderBy("timestamp", "desc"), limit(200));
     const snap = await getDocs(q);
     analyticsEventsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   } catch (err) {
@@ -5057,7 +5064,6 @@ onAuthStateChanged(auth, async (user) => {
     loadTeam(),
     loadProposals(),
     loadContracts(),
-    loadWebsiteIntel(),
     loadSettings()
   ]);
   applyRolePermissionsToNav();
