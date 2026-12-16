@@ -360,16 +360,14 @@ async function registerLogin(user) {
     try {
       const name = user.displayName || (email ? email.split("@")[0] : "Client");
       await setDoc(ref, {
-        name, email,
+        name, email, role: "client",
         service: "", projectName: "", phase: "Discovery", status: "Not started",
         nextAction: "TUSDIO will reach out shortly", progress: 0, access: "active",
         loginType: provider === "google" ? "Google" : provider,
-        createdByOwner: false, priority: false,
         planName: "", paymentStatus: "Pending", totalAmount: 0, paidAmount: 0,
-        decisions: [], updates: [], tasks: [], files: [],
-        notifications: [{ text: `Welcome to TUSDIO, ${name}! Your dashboard is ready.`, type: "message", createdAt: new Date().toISOString() }],
+        updates: [], tasks: [],
         lastLoginAt: new Date().toISOString(), lastLoginProvider: provider,
-        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+        createdAt: new Date().toISOString()
       });
       logger.info("Created client record for new sign-in", { id: clientDocId });
     } catch (e) { logger.warn("Could not create client record (rules?)", { code: e?.code }); }
