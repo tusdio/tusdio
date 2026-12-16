@@ -15,7 +15,11 @@ import {
   doc,
   setDoc,
   getDoc,
-  serverTimestamp
+  serverTimestamp,
+  collection,
+  query,
+  where,
+  getDocs
 } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
 
 
@@ -28,6 +32,15 @@ import {
 const OWNER_EMAIL = "bittukhantusharkhan@gmail.com";
 const OWNER_PAGE = "./owner/owner.html";
 const CLIENT_PAGE = "users.html";
+const FREELANCER_PAGE = "freelancer.html";
+const FIRESTORE_TIMEOUT_MS = 6000;
+
+// Never let a slow/blocked Firestore call trap someone on the login screen.
+const withTimeout = (promise, ms = FIRESTORE_TIMEOUT_MS) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))
+  ]);
 const RESET_COOLDOWN_MS = 30000;
 
 
@@ -115,17 +128,33 @@ function isOwner(user) {
   return (user?.email || "").trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
 }
 
-function redirectUser(user) {
-  window.location.replace(isOwner(user) ? OWNER_PAGE : CLIENT_PAGE);
+// Decides where someone goes after sign-in:
+// owner -> owner panel, hired freelancer -> freelancer dashboard, else client.
+async function destinationFor(user) {
+  if (isOwner(user)) return { page: OWNER_PAGE, kind: "owner" };
+  const email = (user?.email || "").trim().toLowerCase();
+  if (email) {
+    try {
+      const snap = await withTimeout(
+        getDocs(query(collection(db, "freelancers"), where("email", "==", email)))
+      );
+      if (!snap.empty) return { page: FREELANCER_PAGE, kind: "freelancer" };
+    } catch (error) {
+      console.warn("Freelancer lookup skipped:", error?.code || error?.message);
+    }
+  }
+  return { page: CLIENT_PAGE, kind: "client" };
 }
 
 // Already signed in? Keep the form open so a different email can be used,
 // and offer a link to the current dashboard.
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   if (!user || busy) return;
+  const dest = await destinationFor(user);
+  if (busy) return;
   showMessage(`You're signed in as ${user.email}. Use the form to switch accounts, or `, "success");
   const link = document.createElement("a");
-  link.href = isOwner(user) ? OWNER_PAGE : CLIENT_PAGE;
+  link.href = dest.page;
   link.textContent = "go to your dashboard";
   link.style.textDecoration = "underline";
   message.appendChild(link);
@@ -206,12 +235,16 @@ async function ensureClientDocument(user, loginType) {
 }
 
 async function finishSignIn(user, loginType) {
-  try {
-    await ensureClientDocument(user, loginType);
-  } catch (error) {
-    console.error("TUSDIO client profile sync failed:", error);
+  const dest = await destinationFor(user);
+  // Freelancers and the owner must NOT get a fake client record.
+  if (dest.kind === "client") {
+    try {
+      await withTimeout(ensureClientDocument(user, loginType));
+    } catch (error) {
+      console.error("TUSDIO client profile sync failed:", error);
+    }
   }
-  redirectUser(user);
+  window.location.replace(dest.page);
 }
 
 
