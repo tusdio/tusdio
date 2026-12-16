@@ -119,9 +119,16 @@ function redirectUser(user) {
   window.location.replace(isOwner(user) ? OWNER_PAGE : CLIENT_PAGE);
 }
 
-// Already signed in? Skip the form.
+// Already signed in? Keep the form open so a different email can be used,
+// and offer a link to the current dashboard.
 onAuthStateChanged(auth, (user) => {
-  if (user && !busy) redirectUser(user);
+  if (!user || busy) return;
+  showMessage(`You're signed in as ${user.email}. Use the form to switch accounts, or `, "success");
+  const link = document.createElement("a");
+  link.href = isOwner(user) ? OWNER_PAGE : CLIENT_PAGE;
+  link.textContent = "go to your dashboard";
+  link.style.textDecoration = "underline";
+  message.appendChild(link);
 });
 
 
