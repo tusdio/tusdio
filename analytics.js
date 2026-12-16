@@ -29,7 +29,15 @@ import {
 
 const OWNER_EMAIL = "bittukhantusharkhan@gmail.com";
 const COLLECTION = "analytics_events";
-const MAX_EVENTS_PER_SESSION = 120; // safety cap so a runaway page can't spam Firestore
+const MAX_EVENTS_PER_SESSION = 30; // safety cap so a runaway page can't spam Firestore
+
+// Every event is one Firestore write, so only the events that matter are saved.
+// Noisy ones (scroll depth, section views, time on page, FAQ, form start, menu
+// clicks) are intentionally off. Add a type back here to re-enable it.
+const TRACKED_TYPES = new Set([
+  "page_view", "cta_click", "contact_click", "form_submit",
+  "service_click", "portfolio_click", "outbound_click"
+]);
 
 // Keep these limits in sync with validAnalyticsEvent() in firestore.rules
 const LIMITS = {
@@ -170,6 +178,7 @@ function clean(data) {
 
 export async function trackEvent(type, extra = {}) {
   if (!state.enabled || !state.ctx) return;
+  if (!TRACKED_TYPES.has(type)) return;
   if (state.sent >= MAX_EVENTS_PER_SESSION) return;
   state.sent++;
 
@@ -363,7 +372,8 @@ function shouldSkip() {
   const host = location.hostname;
   if (host === "localhost" || host === "127.0.0.1" || location.protocol === "file:") return true;
   if (navigator.doNotTrack === "1" || window.doNotTrack === "1") return true;
-  if (/bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent || "")) return true;
+  if (/bot|crawl|spider|headless|lighthouse|preview|monitor|curl|python|scrapy/i.test(navigator.userAgent || "")) return true;
+  if (navigator.webdriver) return true;
   return false;
 }
 
@@ -402,8 +412,5 @@ export async function initAnalytics() {
   });
 
   setupClicks();
-  setupScrollDepth();
-  setupSectionViews();
-  setupEngagedTime();
   setupForms();
 }
