@@ -151,7 +151,7 @@ async function save(e) {
   e.preventDefault();
   const v = (id) => $(id).value.trim();
   const data = {
-    name: v("flName"), role: v("flRole"), phone: v("flPhone"), email: v("flEmail"),
+    name: v("flName"), role: v("flRole"), phone: v("flPhone"), email: v("flEmail").toLowerCase(),
     skills: v("flSkills").split(",").map((s) => s.trim()).filter(Boolean),
     portfolio: v("flPortfolio"), other: v("flOther"),
     rate: v("flRate"), availability: v("flAvailability"), notes: v("flNotes"),
