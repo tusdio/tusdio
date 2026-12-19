@@ -15,6 +15,10 @@
     .fm-toolbar select { min-width: 150px; }
     .fm-edited { font-size: 10.5px; color: #ffb454; }
 
+    .fm-delete { color: #ff6b6b; }
+    .fm-delete:hover { color: #ff9a9a; }
+    .fm-hidden-title { margin-top: 44px; }
+
     .fm-cat-add { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
     .fm-cat-add[hidden] { display: none; }
     .fm-cat-add input { flex: 1; min-width: 0; }
@@ -77,8 +81,15 @@
       </form>
     </div>
 
-    <div class="panel-title-row">
-      <div><p class="eyebrow">All freebies</p><h2>Manage Freebies <span class="kanban-count" id="listCount">0</span></h2></div>
+    <div class="panel-title-row fm-hidden-title">
+      <div><p class="eyebrow">Freebie page</p><h2>Category Images</h2></div>
+    </div>
+    <p class="field-hint" style="margin-bottom:14px;">The pictures on the "Top categories" cards. Paste a link or upload a picture, then press Save image.</p>
+
+    <div id="catImgList" class="clients-grid"></div>
+
+    <div class="panel-title-row fm-hidden-title">
+      <div><p class="eyebrow">On the Freebie page</p><h2>Live Freebies <span class="kanban-count" id="listCount">0</span></h2></div>
     </div>
 
     <div class="toolbar fm-toolbar">
@@ -87,7 +98,6 @@
         <option value="all">All freebies</option>
         <option value="builtin">Built-in (old)</option>
         <option value="uploaded">Uploaded here</option>
-        <option value="hidden">Hidden only</option>
       </select>
       <select id="listCategory" class="request-status-select">
         <option value="all">All categories</option>
@@ -95,6 +105,12 @@
     </div>
 
     <div id="list" class="clients-grid"></div>
+
+    <div class="panel-title-row fm-hidden-title">
+      <div><p class="eyebrow">Not shown on the Freebie page</p><h2>Hidden Freebies <span class="kanban-count" id="hiddenCount">0</span></h2></div>
+    </div>
+
+    <div id="hiddenList" class="clients-grid"></div>
   </main>
 
   <script type="module" src="freebie-manager.js"></script>
