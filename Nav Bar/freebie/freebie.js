@@ -929,6 +929,17 @@ function resetFreebieFilters() {
     updateFilterButtons();
 }
 
+/* Click on a "Top categories" card or a footer category link */
+function heroFilterClick(event) {
+    event.preventDefault();
+    // Footer / hero category links must work while a detail page is open.
+    const detailsEl = getElement("freebieDetails");
+    if (detailsEl && detailsEl.style.display === "block") closeDetails();
+    filterFreebies(event.currentTarget.dataset.heroFilter);
+    const grid = getElement("freebiesContainer");
+    if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function setupFilters() {
     document.querySelectorAll(".filter-btn[data-filter]").forEach(button => {
         if (button.id === "savedToggle") {
@@ -939,15 +950,7 @@ function setupFilters() {
     });
 
     document.querySelectorAll("[data-hero-filter]").forEach(link => {
-        link.addEventListener("click", (event) => {
-            event.preventDefault();
-            // Footer / hero category links must work while a detail page is open.
-            const detailsEl = getElement("freebieDetails");
-            if (detailsEl && detailsEl.style.display === "block") closeDetails();
-            filterFreebies(link.dataset.heroFilter);
-            const grid = getElement("freebiesContainer");
-            if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
+        link.addEventListener("click", heroFilterClick);
     });
 }
 
@@ -1068,24 +1071,125 @@ function renderNewUploads() {
     }
 }
 
-// Uploads can use categories that don't have a filter button yet. Add one
-// for each, and show the "New" tab only when there is something new.
+
+/* =========================================================
+   CATEGORIES (filter buttons, "Top categories" cards, footer)
+   ---------------------------------------------------------
+   Everything here follows the freebies that actually exist,
+   so a category you add, rename or empty in the Freebie
+   Manager is reflected on this page automatically.
+   ========================================================= */
+
+let categoryImages = {};   // lowercase category name -> picture saved in the Freebie Manager
+
+const CATEGORY_DEFAULT_IMAGES = {
+    posters: "https://mrmockup.com/wp-content/uploads/2025/01/Free-Hanging-Poster-on-Wall-Mockup-02.jpg",
+    billboards: "https://mrmockup.com/wp-content/uploads/2024/09/Free-Outdoor-Wide-Billboard-Mockup-02.jpg",
+    signs: "https://mrmockup.com/wp-content/uploads/2025/02/Free-Modern-Concrete-Building-Mockup-02.jpg",
+    magazines: "https://mrmockup.com/wp-content/uploads/2024/02/Free-Horizontal-Magazine-Mockup-02.jpg",
+    cosmetics: "https://unblast.com/wp-content/uploads/2022/10/Above-Each-Other-Cosmetic-Jars-Mockup-1024x870.jpg"
+};
+const CATEGORY_LABELS = { BillBoards: "Billboards" };
+const CATEGORY_ORDER = ["Posters", "BillBoards", "Signs", "Magazines", "Cosmetics"];
+const catLabel = (name) => CATEGORY_LABELS[name] || name;
+
+// Every category that currently has at least one freebie (starter ones first)
+function liveCategories() {
+    const seen = new Map();
+    freebies.forEach((item) => {
+        const tag = item && item.tags && item.tags[0];
+        if (tag && !seen.has(String(tag).toLowerCase())) seen.set(String(tag).toLowerCase(), tag);
+    });
+    const rank = (n) => {
+        const i = CATEGORY_ORDER.findIndex((c) => c.toLowerCase() === n.toLowerCase());
+        return i === -1 ? 999 : i;
+    };
+    return [...seen.values()].sort((a, b) => rank(a) - rank(b));
+}
+
+function firstImageOf(cat) {
+    const item = freebies.find((f) => f && f.img && f.tags && String(f.tags[0]).toLowerCase() === cat.toLowerCase());
+    return item ? item.img : "";
+}
+
+// "Top categories" cards: picture saved in manager -> starter picture -> first freebie of that category
+function renderTopCategories() {
+    const grid = document.querySelector(".category-grid");
+    const cats = liveCategories();
+    if (!grid || !cats.length) return;
+
+    grid.innerHTML = "";
+    cats.forEach((cat) => {
+        const key = cat.toLowerCase();
+        const fallback = firstImageOf(cat);
+        const src = categoryImages[key] || CATEGORY_DEFAULT_IMAGES[key] || fallback;
+
+        const a = document.createElement("a");
+        a.className = "category-card";
+        a.href = `#${encodeURIComponent(cat)}`;
+        a.dataset.heroFilter = cat;
+
+        const img = document.createElement("img");
+        img.alt = `${catLabel(cat)} mockups`;
+        img.loading = "lazy";
+        img.onerror = () => { img.onerror = null; if (fallback) img.src = fallback; };
+        if (src) img.src = src;
+
+        const label = document.createElement("span");
+        label.textContent = catLabel(cat);
+
+        a.append(img, label);
+        a.addEventListener("click", heroFilterClick);
+        grid.appendChild(a);
+    });
+}
+
+// Footer "Browse categories" list follows the same categories
+function syncFooterCategories() {
+    const first = document.querySelector(".footer-col a[data-hero-filter]");
+    const ul = first && first.closest("ul");
+    if (!ul) return;
+
+    ul.innerHTML = "";
+    liveCategories().forEach((cat) => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = `#${encodeURIComponent(cat)}`;
+        a.dataset.heroFilter = cat;
+        a.textContent = catLabel(cat);
+        a.addEventListener("click", heroFilterClick);
+        li.appendChild(a);
+        ul.appendChild(li);
+    });
+}
+
+// Filter buttons: add one for each category in use, remove ones that no longer exist,
+// and show the "New" tab only when there is something new.
 function syncCategoryButtons() {
     const wrap = getElement("filterWrapper");
     const savedBtn = getElement("savedToggle");
     if (!wrap || !savedBtn) return;
 
-    const known = new Set([...wrap.querySelectorAll(".filter-btn[data-filter]")].map(b => b.dataset.filter));
-    const tags = new Set();
-    freebies.forEach(item => item && item.tags.forEach(tag => tag && tags.add(tag)));
+    const cats = liveCategories();
+    const wanted = new Set(cats);
 
-    tags.forEach(tag => {
+    wrap.querySelectorAll(".filter-btn[data-filter]").forEach((b) => {
+        const f = b.dataset.filter;
+        if (f === "all" || f === "new" || f === "saved") return;
+        if (!wanted.has(f)) {
+            if (currentFilter === f) currentFilter = "all";
+            b.remove();
+        }
+    });
+
+    const known = new Set([...wrap.querySelectorAll(".filter-btn[data-filter]")].map((b) => b.dataset.filter));
+    cats.forEach((tag) => {
         if (known.has(tag)) return;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "filter-btn";
         btn.dataset.filter = tag;
-        btn.innerHTML = `${escapeHTML(tag)} <span class="count" data-category-count="${escapeHTML(tag)}"></span>`;
+        btn.innerHTML = `${escapeHTML(catLabel(tag))} <span class="count" data-category-count="${escapeHTML(tag)}"></span>`;
         btn.addEventListener("click", () => filterFreebies(tag));
         wrap.insertBefore(btn, savedBtn);
     });
@@ -1622,6 +1726,13 @@ async function loadUploadedFreebies() {
         snap.forEach((d) => {
             const f = d.data();
 
+            // Picture for a "Top categories" card (saved from the Freebie Manager)
+            if (f.categoryImage && f.category) {
+                const catImg = safeHttpUrl(f.img, true);
+                if (catImg) categoryImages[String(f.category).toLowerCase()] = catImg;
+                return;
+            }
+
             // Edits / hides of the built-in freebies (the array above) made in the Freebie Manager.
             // The array positions never change, so share links, likes and saves keep working.
             if (Number.isInteger(f.builtinIndex)) {
@@ -1675,6 +1786,10 @@ async function loadUploadedFreebies() {
     }
 
     syncCategoryButtons();
+    renderTopCategories();
+    syncFooterCategories();
+    console.log("Category images from manager:", categoryImages);
+
     updateFreebieCount();
     updateCategoryCounts();
     updateFilterButtons();
