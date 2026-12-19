@@ -1,7 +1,7 @@
 import { auth, db } from "../firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js";
 import {
-  collection, getDocs, doc, setDoc, updateDoc, serverTimestamp
+  collection, getDocs, doc, setDoc, updateDoc, deleteDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
 
 const OWNER_EMAIL = "bittukhantusharkhan@gmail.com";
@@ -19,6 +19,16 @@ const DEFAULT_CATEGORIES = ["Posters", "BillBoards", "Signs", "Magazines", "Cosm
 const CATEGORY_LABELS = { BillBoards: "Billboards" };
 const NEW_CATEGORY = "__new_category__";
 
+/* The pictures the "Top categories" cards on the Freebie page start with (same as index.html).
+   A picture saved here replaces the default; "Reset" brings the default back. */
+const CATEGORY_DEFAULT_IMAGES = {
+  Posters: "https://mrmockup.com/wp-content/uploads/2025/01/Free-Hanging-Poster-on-Wall-Mockup-02.jpg",
+  BillBoards: "https://mrmockup.com/wp-content/uploads/2024/09/Free-Outdoor-Wide-Billboard-Mockup-02.jpg",
+  Signs: "https://mrmockup.com/wp-content/uploads/2025/02/Free-Modern-Concrete-Building-Mockup-02.jpg",
+  Magazines: "https://mrmockup.com/wp-content/uploads/2024/02/Free-Horizontal-Magazine-Mockup-02.jpg",
+  Cosmetics: "https://unblast.com/wp-content/uploads/2022/10/Above-Each-Other-Cosmetic-Jars-Mockup-1024x870.jpg"
+};
+
 const $ = (id) => document.getElementById(id);
 const form = $("freebieForm");
 
@@ -29,6 +39,8 @@ let builtinsError = "";
 let editing = null;        // { kind: "uploaded", id } | { kind: "builtin", index }
 let uploadedImage = "";
 let isOwner = false;
+let categoryImages = new Map();   // category name -> saved picture doc
+const pendingCatImages = {};      // category name -> compressed picture chosen from this computer, not saved yet
 const customCategories = new Set(); // added here but not yet used by a saved freebie
 
 const say = (text) => { $("message").textContent = text; };
@@ -229,7 +241,9 @@ async function fetchAll() {
 async function refresh() {
   try {
     const all = await fetchAll();
-    uploaded = all.filter((f) => !Number.isInteger(f.builtinIndex));
+    // Category-card pictures live in the same collection but are not freebies
+    categoryImages = new Map(all.filter((f) => f.categoryImage && f.category).map((f) => [f.category, f]));
+    uploaded = all.filter((f) => !Number.isInteger(f.builtinIndex) && !f.categoryImage);
     overrides = new Map(all.filter((f) => Number.isInteger(f.builtinIndex)).map((f) => [f.builtinIndex, f]));
   } catch (err) {
     console.error(err);
@@ -243,6 +257,7 @@ async function refresh() {
 
   populateCategorySelects();
   render();
+  renderCategoryImages();
 }
 
 function allCategoriesFromData() {
@@ -284,30 +299,9 @@ function buildRows() {
   return rows.sort((a, b) => b.order - a.order);
 }
 
-function render() {
-  const term = $("listSearch").value.trim().toLowerCase();
-  const source = $("listSource").value;
-  const cat = $("listCategory").value;
-
-  const rows = buildRows().filter((r) => {
-    if (source === "builtin" && r.kind !== "builtin") return false;
-    if (source === "uploaded" && r.kind !== "uploaded") return false;
-    if (source === "hidden" && !r.hidden) return false;
-    if (cat !== "all" && cleanCategory(r.category).toLowerCase() !== cat.toLowerCase()) return false;
-    if (term && !(r.title || "").toLowerCase().includes(term)) return false;
-    return true;
-  });
-
-  $("listCount").textContent = rows.length;
-
-  if (!rows.length) {
-    $("list").innerHTML = `<div class="mini-empty">${builtinsError ? escapeHtml(builtinsError) : "No freebies match."}</div>`;
-    return;
-  }
-
-  const notice = builtinsError ? `<div class="mini-empty">${escapeHtml(builtinsError)}</div>` : "";
-
-  $("list").innerHTML = notice + rows.map((f) => `
+/* One card, used by both the Live list and the Hidden list */
+function cardHtml(f) {
+  return `
     <div class="client-card">
       <img class="fm-thumb" src="${escapeHtml(f.img)}" alt="" loading="lazy" onerror="this.style.opacity='.25'">
       <div class="client-card-top">
@@ -317,13 +311,44 @@ function render() {
       <small>${escapeHtml(catLabel(f.category))} • ${f.kind === "builtin" ? "Built-in" : "Uploaded"}${f.edited ? ` • <span class="fm-edited">edited</span>` : ""}</small>
       <div class="client-card-foot">
         <button class="link-btn" type="button" data-action="edit" data-id="${escapeHtml(f.id)}">Edit</button>
-        <button class="link-btn" type="button" data-action="hide" data-id="${escapeHtml(f.id)}">${f.hidden ? "Show" : "Hide"}</button>
-        ${f.kind === "builtin"
-          ? (f.edited ? `<button class="link-btn" type="button" data-action="reset" data-id="${escapeHtml(f.id)}">Reset</button>` : "")
-          : `<button class="link-btn" type="button" data-action="delete" data-id="${escapeHtml(f.id)}">Delete</button>`}
+        <button class="link-btn" type="button" data-action="hide" data-id="${escapeHtml(f.id)}">${f.hidden ? "Unhide" : "Hide"}</button>
+        ${f.kind === "builtin" && f.edited ? `<button class="link-btn" type="button" data-action="reset" data-id="${escapeHtml(f.id)}">Reset</button>` : ""}
+        <button class="link-btn fm-delete" type="button" data-action="delete" data-id="${escapeHtml(f.id)}">Delete</button>
       </div>
     </div>
-  `).join("");
+  `;
+}
+
+function render() {
+  const term = $("listSearch").value.trim().toLowerCase();
+  const source = $("listSource").value;
+  const cat = $("listCategory").value;
+
+  const rows = buildRows().filter((r) => {
+    if (source === "builtin" && r.kind !== "builtin") return false;
+    if (source === "uploaded" && r.kind !== "uploaded") return false;
+    if (cat !== "all" && cleanCategory(r.category).toLowerCase() !== cat.toLowerCase()) return false;
+    if (term && !(r.title || "").toLowerCase().includes(term)) return false;
+    return true;
+  });
+
+  const live = rows.filter((r) => !r.hidden);
+  const hiddenRows = rows.filter((r) => r.hidden);
+  const notice = builtinsError ? `<div class="mini-empty">${escapeHtml(builtinsError)}</div>` : "";
+
+  $("listCount").textContent = live.length;
+  $("list").innerHTML = live.length
+    ? notice + live.map(cardHtml).join("")
+    : (notice || `<div class="mini-empty">No freebies match.</div>`);
+
+  const hiddenCount = $("hiddenCount");
+  const hiddenList = $("hiddenList");
+  if (hiddenCount) hiddenCount.textContent = hiddenRows.length;
+  if (hiddenList) {
+    hiddenList.innerHTML = hiddenRows.length
+      ? hiddenRows.map(cardHtml).join("")
+      : `<div class="mini-empty">Nothing is hidden.</div>`;
+  }
 }
 
 $("listSearch").addEventListener("input", render);
@@ -349,7 +374,8 @@ function rowById(id) {
   return buildRows().find((r) => r.id === id);
 }
 
-$("list").addEventListener("click", async (e) => {
+/* Handles Edit / Hide / Unhide / Reset / Delete for cards in BOTH lists */
+async function onListClick(e) {
   const btn = e.target.closest("[data-action]");
   if (!btn) return;
   const row = rowById(btn.dataset.id);
@@ -388,17 +414,135 @@ $("list").addEventListener("click", async (e) => {
       await setDoc(doc(db, "freebies", row.id), { builtinIndex: row.index, hidden: row.hidden, updatedAt: serverTimestamp() });
       if (editing && editing.kind === "builtin" && editing.index === row.index) resetForm();
     } else if (btn.dataset.action === "delete") {
-      if (!confirm(`Delete "${row.title}"?`)) return;
-      // Marked as deleted (not erased) so its number is never reused by a new freebie
-      await updateDoc(doc(db, "freebies", row.id), { deleted: true, img: "" });
-      if (editing && editing.kind === "uploaded" && editing.id === row.id) resetForm();
+      const extra = row.kind === "builtin"
+        ? "\n\nThis is a built-in freebie. It will be removed from the Freebie page and from this list."
+        : "";
+      if (!confirm(`Delete "${row.title}"?${extra}`)) return;
+
+      if (row.kind === "builtin") {
+        // The original stays in freebie.js; this marker makes the Freebie page skip it
+        await setDoc(doc(db, "freebies", row.id), { builtinIndex: row.index, deleted: true, updatedAt: serverTimestamp() }, { merge: true });
+        if (editing && editing.kind === "builtin" && editing.index === row.index) resetForm();
+      } else {
+        // Marked as deleted (not erased) so its number is never reused by a new freebie
+        await updateDoc(doc(db, "freebies", row.id), { deleted: true, img: "" });
+        if (editing && editing.kind === "uploaded" && editing.id === row.id) resetForm();
+      }
     }
     await refresh();
   } catch (err) {
     console.error(err);
     say(`That didn't work (${err.code || err.message}).`);
   }
-});
+}
+
+$("list").addEventListener("click", onListClick);
+if ($("hiddenList")) $("hiddenList").addEventListener("click", onListClick);
+
+/* ---------------- CATEGORY IMAGES ("Top categories" cards on the Freebie page) ---------------- */
+function catDocId(name) {
+  return `cat_${String(name).replace(/[^A-Za-z0-9]+/g, "_")}`;
+}
+
+function catCardHtml(name) {
+  const saved = categoryImages.get(name);
+  const hasCustom = !!(saved && saved.img);
+  const src = hasCustom ? saved.img : (CATEGORY_DEFAULT_IMAGES[name] || "");
+  return `
+    <div class="client-card" data-cat-card="${escapeHtml(name)}">
+      <img class="fm-thumb" src="${escapeHtml(src)}" alt="" loading="lazy" onerror="this.style.opacity='.25'">
+      <div class="client-card-top">
+        <strong>${escapeHtml(catLabel(name))}</strong>
+        <span class="badge ${hasCustom ? "active" : "pending"}">${hasCustom ? "Custom" : "Default"}</span>
+      </div>
+      <div class="field"><input type="url" class="fm-cat-url" placeholder="New image link https://….jpg"></div>
+      <div class="field"><input type="file" class="fm-cat-file" accept="image/*"></div>
+      <div class="client-card-foot">
+        <button class="link-btn" type="button" data-cat-action="save">Save image</button>
+        ${hasCustom ? `<button class="link-btn" type="button" data-cat-action="reset">Reset to default</button>` : ""}
+      </div>
+    </div>
+  `;
+}
+
+function renderCategoryImages() {
+  const list = $("catImgList");
+  if (!list) return;
+  list.innerHTML = DEFAULT_CATEGORIES.map(catCardHtml).join("");
+}
+
+function setCatThumb(card, src) {
+  const thumb = card.querySelector(".fm-thumb");
+  thumb.src = src;
+  thumb.style.opacity = "1";
+}
+
+if ($("catImgList")) {
+  // Picture chosen from this computer: shrink it, preview it, keep it until "Save image"
+  $("catImgList").addEventListener("change", async (e) => {
+    if (!e.target.classList.contains("fm-cat-file")) return;
+    const card = e.target.closest("[data-cat-card]");
+    const name = card.dataset.catCard;
+    const file = e.target.files[0];
+    delete pendingCatImages[name];
+    if (!file) return;
+    say("Preparing image…");
+    try {
+      pendingCatImages[name] = await compressImage(file);
+      card.querySelector(".fm-cat-url").value = "";
+      setCatThumb(card, pendingCatImages[name]);
+      say(`Image ready for ${catLabel(name)}. Press "Save image" to use it.`);
+    } catch (err) {
+      e.target.value = "";
+      say(err.message);
+    }
+  });
+
+  // Picture typed/pasted as a link: preview it
+  $("catImgList").addEventListener("input", (e) => {
+    if (!e.target.classList.contains("fm-cat-url")) return;
+    const card = e.target.closest("[data-cat-card]");
+    delete pendingCatImages[card.dataset.catCard];
+    card.querySelector(".fm-cat-file").value = "";
+    const value = e.target.value.trim();
+    if (isHttps(value)) setCatThumb(card, value);
+  });
+
+  $("catImgList").addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-cat-action]");
+    if (!btn) return;
+    if (!isOwner) return say("Only the primary owner can change category images.");
+
+    const card = btn.closest("[data-cat-card]");
+    const name = card.dataset.catCard;
+
+    try {
+      if (btn.dataset.catAction === "save") {
+        const img = pendingCatImages[name] || card.querySelector(".fm-cat-url").value.trim();
+        if (!img) return say("Add an image link or upload a picture first.");
+        if (!pendingCatImages[name] && !isHttps(img)) return say("The image link must start with https://");
+
+        btn.disabled = true;
+        say("Saving…");
+        await setDoc(doc(db, "freebies", catDocId(name)), {
+          categoryImage: true, category: name, img, updatedAt: serverTimestamp()
+        });
+        delete pendingCatImages[name];
+        say(`${catLabel(name)} image saved. It shows on the Freebie page right away.`);
+      } else if (btn.dataset.catAction === "reset") {
+        if (!confirm(`Bring back the original ${catLabel(name)} picture?`)) return;
+        await deleteDoc(doc(db, "freebies", catDocId(name)));
+        delete pendingCatImages[name];
+        say(`${catLabel(name)} is back to its original picture.`);
+      }
+      await refresh();
+    } catch (err) {
+      console.error(err);
+      say(`Couldn't save (${err.code || err.message}).`);
+      btn.disabled = false;
+    }
+  });
+}
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
