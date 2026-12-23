@@ -222,8 +222,11 @@ with st.sidebar:
     gemini = st.text_input("Gemini API key", secret("GEMINI_API_KEY"), type="password")
     groq = st.text_input("Groq API key", secret("GROQ_API_KEY"), type="password")
     if st.button("Save keys on this computer"):
-        save_keys(apify, gemini, groq)
-        st.success("Saved. They will stay after a refresh.")
+        try:
+            save_keys(apify, gemini, groq)
+            st.success("Saved. They will stay after a refresh.")
+        except OSError:
+            st.info("Online, add keys in Streamlit under Settings, then Secrets.")
     language = st.selectbox("Message language", ["English", "Hinglish", "Hindi"])
 
 leads = load()
