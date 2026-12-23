@@ -74,7 +74,7 @@
           <button class="side-link" data-tab="leads" type="button"><span class="side-ico">🎯</span>Leads / CRM<span class="side-badge" id="leadsBadge" hidden>0</span></button>
           <button class="side-link" data-tab="leads" data-lead-view="kanban" type="button"><span class="side-ico">🧭</span>Pipeline</button>
           <button class="side-link" data-tab="followups" type="button"><span class="side-ico">⏰</span>Follow-ups</button>
-          <a class="side-link" href="lead-finder.html" target="_blank" rel="noopener" style="text-decoration:none"><span class="side-ico">🔎</span>Lead Finder</a>
+          <button class="side-link" data-tab="leadFinder" type="button"><span class="side-ico">🔎</span>Lead Finder</button>
           <button class="side-link" data-tab="proposals" type="button"><span class="side-ico">📄</span>Proposals</button>
           <button class="side-link" data-tab="contracts" type="button"><span class="side-ico">✍️</span>Contracts</button>
         </div>
@@ -136,6 +136,17 @@
     <main class="owner-main">
 
       <!-- ================= TUSDIO OVERVIEW ================= -->
+<section class="tab-panel" data-tab-panel="leadFinder">
+  <iframe id="leadFinderFrame" data-src="lead-finder.html" title="Lead Finder" style="display:block;width:100%;height:calc(100vh - 140px);min-height:520px;border:0;border-radius:16px;background:#000"></iframe>
+</section>
+<script>
+  // Load Lead Finder only when its tab is first opened.
+  document.querySelector('[data-tab="leadFinder"]').addEventListener("click", () => {
+    const frame = document.getElementById("leadFinderFrame");
+    if (!frame.src) frame.src = frame.dataset.src;
+  });
+</script>
+
 <section class="tab-panel is-active" data-tab-panel="overview">
 
   <!-- DASHBOARD HEADER -->
