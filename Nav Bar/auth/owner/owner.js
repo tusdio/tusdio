@@ -2104,7 +2104,7 @@ let leadSearchTerm = "";
 let leadViewMode = "list"; // "list" | "kanban"
 
 const LEAD_STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "MEETING", "PROPOSAL", "NEGOTIATION", "WON", "LOST"];
-const LEAD_SOURCES = ["Instagram", "LinkedIn", "Cold Email", "Website", "Referral", "Behance", "Freebie", "Existing Client", "Other"];
+const LEAD_SOURCES = ["Instagram", "LinkedIn", "Cold Email", "Website", "Referral", "Behance", "Freebie", "Existing Client", "Lead Finder", "Other"];
 
 /* Element refs — Leads tab */
 const leadsBadge = document.getElementById("leadsBadge");

@@ -1,0 +1,5 @@
+.streamlit/secrets.toml
+leads.csv
+leads_backup.csv
+firebase-key.json
+__pycache__/
