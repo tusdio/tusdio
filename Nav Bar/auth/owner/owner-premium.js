@@ -61,7 +61,7 @@ const svg = (name) =>
 /* ---- Sidebar + tab bar: keyed by data-tab (and a few special cases) ---- */
 const NAV_ICON = {
   overview: "home", calendar: "calendar", leads: "target", pipeline: "kanban",
-  followups: "clock", proposals: "fileText", contracts: "pen", clients: "users",
+  followups: "clock", leadFinder: "search", proposals: "fileText", contracts: "pen", clients: "users",
   projects: "folder", messages: "message", requests: "inbox", files: "files",
   reviews: "star", tasks: "checkSquare", time: "timer", team: "user", freelancers: "briefcase",
   activity: "bell", audit: "list", financeOverview: "dashboard", invoices: "receipt",
