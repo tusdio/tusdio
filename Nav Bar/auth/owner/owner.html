@@ -1417,6 +1417,11 @@
     <div class="editor-drawer-body">
       <form id="leadForm" class="owner-form">
         <input type="hidden" id="leadId" />
+        <div id="leadQuickActions" hidden><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+          <a class="request-action-btn" id="leadWhatsApp" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="request-action-btn" id="leadEmailSend">Email</a>
+          <small style="width:100%;opacity:.6">Opens the message and marks the lead Contacted, with a follow-up in 3 days.</small>
+        </div></div>
 
         <h4 class="form-section-title">Contact</h4>
         <div class="form-grid">
@@ -1619,6 +1624,7 @@
   <!-- Companion module: live sign-ins, invoices → client, payment confirmation -->
   <script type="module" src="owner-sync.js"></script>
   <script type="module" src="owner-premium.js"></script>
+  <script type="module" src="lead-actions.js"></script>
   <!-- Freelancers tab -->
   <script type="module" src="owner-freelancers.js"></script>
   <script type="module" src="owner-freelancer-jobs.js"></script>

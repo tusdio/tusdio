@@ -142,6 +142,41 @@ document.addEventListener("DOMContentLoaded", () => {
     page.focus();
   }
 
+  // ---------- Also add the inquiry to the CRM ----------
+  async function saveLead(data) {
+    if (data.get("_honey")) return; // filled only by bots
+    try {
+      const get = (k, max = 200) => data.getAll(k).join(", ").trim().slice(0, max);
+      const { db } = await import("./Nav%20Bar/auth/firebase-config.js");
+      const { collection, addDoc } = await import("https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js");
+      const now = new Date();
+      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      const notes = ["What Your Brand Does", "Brand Stage", "Budget", "Start Timeline", "Brand and Style References"]
+        .filter((k) => get(k))
+        .map((k) => `${k}: ${get(k, 800)}`)
+        .join("\n");
+      await addDoc(collection(db, "leads"), {
+        name: get("Name"),
+        company: get("Brand Name"),
+        email: get("Email").toLowerCase(),
+        phone: get("Phone or WhatsApp", 40),
+        instagram: get("Instagram Handle", 100),
+        serviceInterested: get("Services"),
+        notes,
+        leadSource: "Website",
+        status: "NEW",
+        nextFollowUpAt: tomorrow.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+        convertedClientId: null,
+        fromForm: true,
+        alerted: false
+      });
+    } catch (error) {
+      console.error("Could not add the inquiry to the CRM", error);
+    }
+  }
+
   // ---------- Submit ----------
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -181,6 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
         throw new Error("Submission failed");
       }
 
+      saveLead(data); // not awaited: the email has already been sent
       showSuccess(data);
     } catch (error) {
       showError("We couldn't send your inquiry. Try again or email team@tusdio.online.");
