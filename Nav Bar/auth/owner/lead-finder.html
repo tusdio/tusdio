@@ -1,10 +1,50 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Lead Finder | TUSDIO</title>
-<p>Opening Lead Finder…</p>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: Arial, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  form { margin: auto; padding: 16px; width: 280px; display: grid; gap: 12px; }
+  input, form button { padding: 12px 16px; border-radius: 999px; border: 1px solid #333; font-size: 16px; }
+  input { background: #111; color: #fff; }
+  iframe { flex: 1; width: 100%; border: 0; }
+  #change { align-self: flex-end; background: none; border: 0; color: #888; padding: 6px 12px; cursor: pointer; }
+  [hidden] { display: none !important; }
+</style>
+<form hidden>
+  <label for="password">Lead Finder password (asked once on this browser)</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <button>Open Lead Finder</button>
+</form>
+<button id="change" type="button" hidden>Change saved password</button>
+<iframe title="Lead Finder" hidden></iframe>
 <script>
 const APP = "https://tusdio-leads.streamlit.app";
-if (APP.includes("PASTE")) document.querySelector("p").textContent = "Add your Streamlit app link in lead-finder.html.";
-else location.replace(APP);
+const STORE = "tusdio.leadFinderKey";
+const form = document.querySelector("form");
+const frame = document.querySelector("iframe");
+const change = document.getElementById("change");
+
+// The password is kept only in this browser, never in the website's code.
+function open_(key) {
+  form.hidden = Boolean(key);
+  frame.hidden = change.hidden = !key;
+  if (key) frame.src = APP + "/?embed=true&embed_options=dark_theme&key=" + encodeURIComponent(key);
+}
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const key = document.getElementById("password").value;
+  try { localStorage.setItem(STORE, key); } catch {}
+  open_(key);
+});
+change.addEventListener("click", () => {
+  try { localStorage.removeItem(STORE); } catch {}
+  frame.removeAttribute("src");
+  open_("");
+});
+let saved = "";
+try { saved = localStorage.getItem(STORE) || ""; } catch {}
+open_(saved);
 </script>
