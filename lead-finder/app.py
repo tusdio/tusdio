@@ -210,7 +210,9 @@ password = secret("APP_PASSWORD")  # set this before putting the app online
 if secret("FIREBASE_KEY") and not password:
     st.error("Set APP_PASSWORD in secrets first. This app can read and change your CRM leads.")
     st.stop()
-if password and st.sidebar.text_input("Password", type="password") != password:
+# the owner panel passes the saved password as ?key=, so it is not asked again
+if (password and st.query_params.get("key") != password
+        and st.sidebar.text_input("Password", type="password") != password):
     st.info("Enter the password in the sidebar.")
     st.stop()
 
