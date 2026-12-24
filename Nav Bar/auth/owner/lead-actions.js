@@ -27,10 +27,12 @@ async function fill() {
     const name = lead.company || lead.name || "there";
     const text = lead.message ||
       `Hi ${name}, this is Tushar from TUSDIO. Could we talk about your branding?`;
-    let digits = String(lead.phone || "").replace(/\D/g, "").replace(/^0+/, "");
-    if (digits.length === 10) digits = "91" + digits;
+    const phone = String(lead.phone || "").trim().replace("(0)", "");
+    let digits = phone.replace(/\D/g, "").replace(/^0+/, "");
+    // Only a number without a country code is taken as Indian
+    if (!phone.startsWith("+") && !phone.startsWith("00") && digits.length === 10) digits = "91" + digits;
 
-    whatsapp.hidden = digits.length < 11;
+    whatsapp.hidden = digits.length < 8;
     whatsapp.href = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
     email.hidden = !lead.email;
     email.href = `mailto:${encodeURIComponent(lead.email || "").replace("%40", "@")}` +
