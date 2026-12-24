@@ -1,7 +1,7 @@
 import { auth, db } from "../firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js";
 import {
-  collection, doc, getDoc, addDoc, updateDoc, deleteDoc, onSnapshot
+  collection, doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
 
 /* ============================================================
@@ -46,6 +46,11 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 function start() {
+  $("flRole")?.closest(".form-grid")?.insertAdjacentHTML("beforeend",
+    `<div class="field"><label>Dashboard access</label><select id="flAccess">
+      <option value="active">Freelancer</option>
+      <option value="coordinator">Project coordinator</option>
+      <option value="disabled">Access removed</option></select></div>`);
   onSnapshot(collection(db, "freelancers"), (snap) => {
     all = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
@@ -73,7 +78,10 @@ function start() {
     const del = e.target.closest("[data-fl-del]");
     if (edit) openForm(all.find((f) => f.id === edit.dataset.flEdit));
     if (del && confirm("Delete this freelancer?")) {
-      try { await deleteDoc(doc(db, "freelancers", del.dataset.flDel)); toast("Freelancer deleted", "warn"); }
+      const email = emailKey(all.find((f) => f.id === del.dataset.flDel)?.email);
+      try {
+        if (email) await deleteDoc(doc(db, "coordinators", email));
+        await deleteDoc(doc(db, "freelancers", del.dataset.flDel)); toast("Freelancer deleted", "warn"); }
       catch (err) { console.error(err); toast("Couldn't delete — check Firestore rules", "danger"); }
     }
   });
@@ -102,12 +110,14 @@ function render() {
     const digits = String(f.phone || "").replace(/\D/g, "");
     const links = [
       f.phone ? `<a class="request-action-btn" href="tel:${esc(f.phone)}">Call</a>` : "",
-      digits ? `<a class="request-action-btn" href="https://wa.me/${digits}" target="_blank" rel="noopener">WhatsApp</a>` : "",
+      digits ? `<a class="request-action-btn" href="https://wa.me/${digits.length === 10 ? "91" + digits : digits}" target="_blank" rel="noopener">WhatsApp</a>` : "",
       f.email ? `<a class="request-action-btn" href="mailto:${esc(f.email)}">Email</a>` : "",
       safeUrl(f.portfolio) ? `<a class="request-action-btn" href="${esc(f.portfolio)}" target="_blank" rel="noopener">Portfolio</a>` : "",
       safeUrl(f.other) ? `<a class="request-action-btn" href="${esc(f.other)}" target="_blank" rel="noopener">Link</a>` : ""
     ].join("");
-    const meta = [f.rate, f.availability].filter(Boolean).join(" · ");
+    const role = f.access === "disabled" ? "Access removed" : f.coordinator ? "Project coordinator" : "";
+    const load = { available: "Available now", busy: "Busy", away: "Away" }[f.workload];
+    const meta = [role, load, f.rate, f.availability].filter(Boolean).join(" · ");
     return `
       <div class="client-card" style="cursor:default;">
         <div class="client-card-top">
@@ -137,6 +147,7 @@ function openForm(f) {
   set("flName", f?.name); set("flRole", f?.role); set("flPhone", f?.phone); set("flEmail", f?.email);
   set("flSkills", (f?.skills || []).join(", ")); set("flPortfolio", f?.portfolio); set("flOther", f?.other);
   set("flRate", f?.rate); set("flAvailability", f?.availability); set("flNotes", f?.notes);
+  $("flAccess").value = f?.access === "disabled" ? "disabled" : f?.coordinator ? "coordinator" : "active";
   $("freelancerFormCard").hidden = false;
   $("flName").focus();
   $("freelancerFormCard").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -155,13 +166,19 @@ async function save(e) {
     skills: v("flSkills").split(",").map((s) => s.trim()).filter(Boolean),
     portfolio: v("flPortfolio"), other: v("flOther"),
     rate: v("flRate"), availability: v("flAvailability"), notes: v("flNotes"),
+    access: v("flAccess") === "disabled" ? "disabled" : "active",
+    coordinator: v("flAccess") === "coordinator",
     updatedAt: nowIso()
   };
+  if (data.coordinator && !data.email) { $("freelancerMessage").textContent = "A coordinator needs an email to sign in."; return; }
+  const oldEmail = emailKey(all.find((f) => f.id === editingId)?.email);
   const btn = $("freelancerSaveBtn");
   btn.disabled = true;
   try {
     if (editingId) await updateDoc(doc(db, "freelancers", editingId), data);
     else await addDoc(collection(db, "freelancers"), { ...data, createdAt: nowIso() });
+    if (oldEmail && (oldEmail !== data.email || !data.coordinator)) await deleteDoc(doc(db, "coordinators", oldEmail));
+    if (data.coordinator) await setDoc(doc(db, "coordinators", data.email), { name: data.name, updatedAt: nowIso() });
     toast(editingId ? "Freelancer updated" : "Freelancer saved", "good");
     closeForm();
   } catch (err) {
