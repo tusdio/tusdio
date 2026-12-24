@@ -35,7 +35,12 @@
       <div class="welcome-copy">
         <p class="eyebrow">Freelancer workspace</p>
         <h2 id="flWelcome">Loading…</h2>
-        <p class="subtext">Your assigned jobs, deadlines, feedback and payments from TUSDIO — all in one place.</p>
+        <p class="subtext" id="flNext">Loading your jobs…</p>
+        <div class="fl-load" id="flLoad" role="group" aria-label="My availability">
+          <button type="button" data-w="available">Available</button>
+          <button type="button" data-w="busy">Busy</button>
+          <button type="button" data-w="away">Away</button>
+        </div>
       </div>
       <div class="welcome-side">
         <div class="mini-stat"><span>Role</span><strong id="flRoleText">—</strong></div>
@@ -58,6 +63,7 @@
         <button type="button" class="fl-tab is-active" data-f="active">Active</button>
         <button type="button" class="fl-tab" data-f="review">In review</button>
         <button type="button" class="fl-tab" data-f="done">Completed</button>
+        <button type="button" class="fl-tab" data-f="team" id="flTeamTab" hidden>Team</button>
       </div>
       <div id="flJobs" class="fl-jobs"></div>
     </section>
