@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js";
 import {
-  collection, query, where, getDocs, onSnapshot, doc, updateDoc, arrayUnion
+  collection, query, where, getDocs, getDoc, onSnapshot, doc, updateDoc, arrayUnion
 } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,18 @@ const STATUS = {
 };
 const ACTIVE = ["assigned", "in_progress", "changes_requested"];
 
-let jobs = [], filter = "active", openSubmit = null, unsubJobs = null;
+let jobs = [], team = [], filter = "active", openSubmit = null, unsubJobs = null, meId = null;
+const STEPS = ["Assigned", "In progress", "Review", "Approved"];
+const STEP = { assigned: 0, in_progress: 1, changes_requested: 1, submitted: 2, approved: 3 };
+
+function dueText(d) {
+  const days = Math.round((new Date(d + "T00:00") - new Date().setHours(0, 0, 0, 0)) / 86400000);
+  if (days < 0) return `${-days} day${days === -1 ? "" : "s"} overdue`;
+  return days === 0 ? "due today" : days === 1 ? "due tomorrow" : `due in ${days} days`;
+}
+const steps = (s) => `<ol class="fl-steps">${STEPS.map((t, i) => `<li class="${i <= STEP[s] ? "on" : ""}">${t}</li>`).join("")}</ol>`;
+const showLoad = (w) => document.querySelectorAll("#flLoad button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.w === w));
+
 
 function setSync(text, ok) { $("flSync").textContent = text; $("flDot").classList.toggle("is-live", !!ok); }
 
@@ -54,6 +65,17 @@ onAuthStateChanged(auth, async (user) => {
   $("flRoleText").textContent = me.role || "—";
   $("flRateText").textContent = me.rate || "—";
   updateDoc(doc(db, "freelancers", me.id), { lastLoginAt: nowIso() }).catch(() => {});
+  meId = me.id;
+  showLoad(me.workload || "available");
+  // Only the owner can create this record, so it decides who sees the team's jobs
+  getDoc(doc(db, "coordinators", email)).then((c) => {
+    if (!c.exists()) return;
+    $("flTeamTab").hidden = false;
+    onSnapshot(collection(db, "freelancer_jobs"), (s) => {
+      team = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      render();
+    }, (err) => console.error("[team]", err));
+  }).catch((err) => console.error("[coordinator]", err));
 
   setSync("Connecting…", false);
   unsubJobs = onSnapshot(query(collection(db, "freelancer_jobs"), where("freelancerEmail", "==", email)), (snap) => {
@@ -77,7 +99,19 @@ function render() {
   $("stDue").textContent = inr(sum(jobs.filter((j) => isDone(j) && j.paymentStatus !== "paid")));
   $("stPaid").textContent = inr(sum(jobs.filter((j) => j.paymentStatus === "paid")));
 
+  const next = active.filter((j) => j.deadline).sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
+  $("flNext").textContent = next ? `Next up: ${next.title}, ${dueText(next.deadline)}.`
+    : active.length ? `You have ${active.length} active job${active.length > 1 ? "s" : ""}.` : "You're all caught up.";
+
   document.querySelectorAll(".fl-tab").forEach((t) => t.classList.toggle("is-active", t.dataset.f === filter));
+  if (filter === "team") {
+    // don't redraw over a note that is being typed
+    if (document.activeElement?.name === "coordNote") return;
+    const open = team.filter((j) => j.status !== "approved")
+      .sort((a, b) => String(a.deadline || "9999").localeCompare(String(b.deadline || "9999")));
+    $("flJobs").innerHTML = open.length ? open.map(teamCard).join("") : `<div class="fl-empty">No open team jobs.</div>`;
+    return;
+  }
   const rows = (filter === "active" ? active : filter === "review" ? review : jobs.filter(isDone))
     .sort((a, b) => String(a.deadline || "9999").localeCompare(String(b.deadline || "9999")));
 
@@ -113,19 +147,68 @@ function card(j) {
         <strong>${esc(j.title)}</strong>
         <span class="fl-pill ${cls}">${esc(label)}${paid ? " · Paid" : ""}</span>
       </div>
+      ${steps(j.status)}
       <div class="fl-meta">
         ${j.projectName ? `<span>${esc(j.projectName)}</span>` : ""}
-        ${j.deadline ? `<span class="${late ? "late" : ""}">Due ${esc(j.deadline)}${late ? " · overdue" : ""}</span>` : ""}
+        ${j.deadline ? `<span class="${late ? "late" : ""}">Due ${esc(j.deadline)}${ACTIVE.includes(j.status) ? ", " + dueText(j.deadline) : ""}</span>` : ""}
         ${j.amount ? `<span>${inr(j.amount)}</span>` : ""}
       </div>
       ${j.brief ? `<div><div class="fl-label">Brief</div><div class="fl-text">${esc(j.brief)}</div></div>` : ""}
       ${j.deliverables ? `<div><div class="fl-label">Deliverables</div><div class="fl-text">${esc(j.deliverables)}</div></div>` : ""}
       ${j.status === "changes_requested" && j.feedback ? `<div class="fl-feedback"><div class="fl-label">Feedback from TUSDIO</div>${esc(j.feedback)}</div>` : ""}
+      ${j.coordNote ? `<div><div class="fl-label">Note from your coordinator</div><div class="fl-text">${esc(j.coordNote)}</div></div>` : ""}
       ${subs ? `<div class="fl-subs"><div class="fl-label">Your submissions</div>${subs}</div>` : ""}
       ${actions ? `<div class="fl-actions">${actions}</div>` : ""}
       ${form}
     </article>`;
 }
+
+function teamCard(j) {
+  const subs = (j.submissions || []).filter((s) => safeUrl(s.url))
+    .map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a>`).join("<br>");
+  return `
+    <article class="fl-job">
+      <div class="fl-job-head"><strong>${esc(j.title)}</strong><span class="fl-pill">${esc(j.freelancerName)}</span></div>
+      ${steps(j.status)}
+      <div class="fl-meta">${j.deadline ? `<span>Due ${esc(j.deadline)}, ${dueText(j.deadline)}</span>` : ""}
+        <a href="mailto:${esc(j.freelancerEmail)}?subject=${encodeURIComponent(j.title || "Job")}">Email them</a></div>
+      ${subs ? `<div class="fl-subs">${subs}</div>` : ""}
+      <form class="fl-form" data-team="${j.id}">
+        <textarea name="coordNote" rows="2" placeholder="Note to the freelancer and owner">${esc(j.coordNote)}</textarea>
+        <div class="fl-actions">
+          <button type="submit" class="save-btn">Save note</button>
+          ${j.status === "submitted" ? `<button type="submit" class="save-btn ghost-btn" value="changes">Request changes</button>` : ""}
+        </div>
+        <p class="save-message" data-msg></p>
+      </form>
+    </article>`;
+}
+
+$("flLoad").addEventListener("click", async (e) => {
+  const w = e.target.closest("[data-w]")?.dataset.w;
+  if (!w || !meId) return;
+  try {
+    await updateDoc(doc(db, "freelancers", meId), { workload: w, workloadAt: nowIso() });
+    showLoad(w);
+  } catch (err) { console.error(err); alert("Couldn't update your availability."); }
+});
+
+$("flJobs").addEventListener("submit", async (e) => {
+  const form = e.target.closest("[data-team]");
+  if (!form) return;
+  e.preventDefault();
+  const msg = form.querySelector("[data-msg]");
+  const note = form.coordNote.value.trim();
+  const changes = e.submitter?.value === "changes";
+  if (changes && !note) { msg.textContent = "Write what should change first."; return; }
+  try {
+    await updateDoc(doc(db, "freelancer_jobs", form.dataset.team), {
+      coordNote: note, updatedAt: nowIso(),
+      ...(changes ? { status: "changes_requested", feedback: note } : {})
+    });
+    msg.textContent = changes ? "Changes requested." : "Note saved.";
+  } catch (err) { console.error(err); msg.textContent = "Couldn't save. Ask TUSDIO to check your access."; }
+});
 
 $("flTabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-f]");
