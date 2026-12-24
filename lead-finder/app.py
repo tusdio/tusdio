@@ -23,7 +23,7 @@ CONTACTS = ["phone", "email", "instagram", "linkedin"]
 AI_FIELDS = ["score", "background", "gaps", "service", "message", "instagram_dm",
              "email_subject", "email_body", "followup_message"]
 COLS = ["company", "category", "city", "address", *CONTACTS, "website", "maps_url",
-        "rating", "reviews", *AI_FIELDS, "status", "notes", "followup_date"]
+        "rating", "reviews", *AI_FIELDS, "status", "notes", "followup_date", "reviewed"]
 STATUSES = list(storage.STATUS)
 GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 API_ERRORS = (requests.RequestException, KeyError, IndexError, ValueError, AttributeError)
@@ -193,6 +193,20 @@ Write the four messages and the email subject in {language}. Keep the rest in En
         lead[field] = "; ".join(map(str, value)) if isinstance(value, list) else str(value)
 
 
+BOXES = ["New", "Saved and contacted", "Closed", "All"]
+
+
+def box_of(status, reviewed):
+    """Which list a lead sits in. A new lead leaves "New" once you save it."""
+    if status in ("Won", "Not a fit"):
+        return "Closed"
+    return "New" if status == "New" and not reviewed else "Saved and contacted"
+
+
+def ident(row):
+    return row["company"] + "|" + row["address"]
+
+
 def heat(score):
     n = pd.to_numeric(score, errors="coerce")
     return "Not scored" if pd.isna(n) else "Hot" if n >= 70 else "Warm" if n >= 40 else "Cold"
@@ -258,7 +272,7 @@ with home_tab:
     else:
         st.dataframe(due[["company", "status", "followup_date", "phone"]], hide_index=True)
     st.subheader("Contact these 10 next")
-    fresh = leads[leads["status"] == "New"]
+    fresh = leads[(leads["status"] == "New") & (leads["reviewed"] == "")]
     order = pd.to_numeric(fresh["score"], errors="coerce").sort_values(ascending=False).index[:10]
     st.dataframe(fresh.loc[order, ["company", "category", "score", "phone", "service"]],
                  hide_index=True)
@@ -344,6 +358,10 @@ with list_tab:
             st.warning(f"{still} still failed. Try again in a few minutes.")
         else:
             st.rerun()
+    boxes = pd.Series([box_of(x, y) for x, y in zip(leads["status"], leads["reviewed"])],
+                      index=leads.index, dtype=str)
+    box = st.radio("Show", BOXES, horizontal=True, key="box")
+    st.caption(" · ".join(f"{name}: {int((boxes == name).sum())}" for name in BOXES[:-1]))
     a, b, c, d = st.columns([2, 2, 2, 1])
     query = a.text_input("Search name, type or city")
     chosen = b.multiselect("Status", STATUSES)
@@ -355,6 +373,8 @@ with list_tab:
     score = pd.to_numeric(leads["score"], errors="coerce")
     words = leads["company"] + " " + leads["category"] + " " + leads["city"]
     mask = words.str.contains(query, case=False, regex=False) & (score.fillna(0) >= minimum)
+    if box != "All":
+        mask &= boxes == box
     if chosen:
         mask &= leads["status"].isin(chosen)
     if categories:
@@ -370,12 +390,25 @@ with list_tab:
         st.download_button("Download these as CSV", view.to_csv(index=False).encode("utf-8-sig"),
                            "tusdio_leads.csv", "text/csv")
     if view.empty:
-        st.info("No leads match these filters.")
+        st.info("No new leads left. Run a search in Find leads."
+                if box == "New" and not (boxes == "New").any() else "No leads in this list.")
         st.stop()
 
-    i = st.selectbox("Open a lead", view.index, key="open_lead",
-                     format_func=lambda n: f"{view.at[n, 'company']} | "
-                     f"{view.at[n, 'category'] or 'Unknown'} | {heat(view.at[n, 'score'])}")
+    rows = {ident(leads.loc[n]): n for n in view.index}
+    order = list(rows)
+    target = st.session_state.pop("go_to", None)  # set by Save and Delete
+    if target in rows:
+        st.session_state["open_lead"] = target
+    elif st.session_state.get("open_lead") not in rows:
+        st.session_state.pop("open_lead", None)
+    opened = st.selectbox(
+        "Open a lead", order, key="open_lead",
+        format_func=lambda k: f"{view.at[rows[k], 'company']} | "
+        f"{view.at[rows[k], 'category'] or 'Unknown'} | {heat(view.at[rows[k], 'score'])}")
+    i = rows[opened]
+    spot = order.index(opened)
+    after = order[(spot + 1) % len(order)]
+    st.caption(f"Lead {spot + 1} of {len(order)}")
     lead = leads.loc[i].to_dict()
     key = lead["company"] + lead["address"]
     st.subheader(lead["company"])
@@ -427,17 +460,30 @@ with list_tab:
     untouched = "" if saved else lead["followup_date"]
     edits["followup_date"] = when.isoformat() if remind else untouched
     edits["notes"] = st.text_area("Notes", lead["notes"], key="n" + key)
-    a, b = st.columns(2)
-    if a.button("Save lead", type="primary", key="save" + key, use_container_width=True):
-        for column, value in edits.items():
+    def keep(changes, message):
+        """Save this lead, then open the next one."""
+        for column, value in changes.items():
             leads.at[i, column] = value
+        leads.at[i, "reviewed"] = "yes"
         try:
             save(leads)
         except Exception as error:
             st.error(f"Not saved: {error}")
-        else:
-            st.session_state["flash"] = f"Saved {lead['company']}."
-            st.rerun()
+            return
+        # forget the form values, so it shows what is stored next time
+        for prefix in ("s", "r", "d", "n"):
+            st.session_state.pop(prefix + key, None)
+        st.session_state.update(flash=message, go_to=after)
+        st.rerun()
+
+    if st.button("Contacted, follow up in 3 days", key="done" + key, use_container_width=True):
+        status = edits["status"] if edits["status"] != "New" else "Contacted"
+        soon = (date.today() + timedelta(days=3)).isoformat()
+        keep({**edits, "status": status, "followup_date": soon},
+             f"{lead['company']} marked {status}. Follow-up on {soon}.")
+    a, b = st.columns(2)
+    if a.button("Save lead", type="primary", key="save" + key, use_container_width=True):
+        keep(edits, f"Saved {lead['company']}.")
     if b.button("Delete lead", key="delete" + key, use_container_width=True):
         st.session_state["confirm_delete"] = key
     if st.session_state.get("confirm_delete") == key:
@@ -450,8 +496,7 @@ with list_tab:
                 st.error(f"Not deleted: {error}")
             else:
                 st.session_state.pop("confirm_delete", None)
-                st.session_state.pop("open_lead", None)
-                st.session_state["flash"] = f"Deleted {lead['company']}."
+                st.session_state.update(flash=f"Deleted {lead['company']}.", go_to=after)
                 st.rerun()
         if b.button("Cancel", key="no" + key, use_container_width=True):
             st.session_state.pop("confirm_delete", None)
