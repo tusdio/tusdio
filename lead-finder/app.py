@@ -204,6 +204,11 @@ st.markdown("""<style>
 html, body, .stApp, h1, h2, h3, p, label, button, input, textarea {font-family:'DM Sans',Arial,sans-serif;}
 h1 {font-size:3rem; letter-spacing:-.04em;}
 .stButton button, .stDownloadButton button, .stLinkButton a {border-radius:999px;}
+/* The theme's main colour is white, so text on it must be black */
+button[kind="primary"], button[data-testid="stBaseButton-primary"] {background:#fff; border-color:#fff;}
+button[kind="primary"] *, button[data-testid="stBaseButton-primary"] *,
+button[kind="primary"], button[data-testid="stBaseButton-primary"] {color:#000 !important;}
+span[data-baseweb="tag"], span[data-baseweb="tag"] * {color:#000 !important; fill:#000 !important;}
 </style>""", unsafe_allow_html=True)
 
 password = secret("APP_PASSWORD")  # set this before putting the app online
@@ -315,6 +320,10 @@ with find_tab:
             st.success(f"Added {added}. Skipped {weak} with too few contacts and {old} already saved.")
 
 with list_tab:
+    flash = st.session_state.pop("flash", None)  # message left by Save or Delete
+    if flash:
+        st.success(flash)
+        st.toast(flash)
     if leads.empty:
         st.info("No leads yet. Run a search in Find leads.")
         st.stop()
@@ -364,7 +373,7 @@ with list_tab:
         st.info("No leads match these filters.")
         st.stop()
 
-    i = st.selectbox("Open a lead", view.index, 
+    i = st.selectbox("Open a lead", view.index, key="open_lead",
                      format_func=lambda n: f"{view.at[n, 'company']} | "
                      f"{view.at[n, 'category'] or 'Unknown'} | {heat(view.at[n, 'score'])}")
     lead = leads.loc[i].to_dict()
@@ -414,13 +423,38 @@ with list_tab:
         saved = None
     remind = b.checkbox("Remind me to follow up", saved is not None, key="r" + key)
     when = b.date_input("Follow-up date", saved or date.today() + timedelta(days=3), key="d" + key)
-    edits["followup_date"] = when.isoformat() if remind else ""
+    # keep a date typed in the CRM (such as "2 Sep 2026") that this date box cannot read
+    untouched = "" if saved else lead["followup_date"]
+    edits["followup_date"] = when.isoformat() if remind else untouched
     edits["notes"] = st.text_area("Notes", lead["notes"], key="n" + key)
-    if st.button("Save lead", type="primary"):
+    a, b = st.columns(2)
+    if a.button("Save lead", type="primary", key="save" + key, use_container_width=True):
         for column, value in edits.items():
             leads.at[i, column] = value
-        save(leads)
-        st.rerun()
-    if st.checkbox("I want to delete this lead", key="x" + key) and st.button("Delete lead"):
-        save(leads.drop(i))
-        st.rerun()
+        try:
+            save(leads)
+        except Exception as error:
+            st.error(f"Not saved: {error}")
+        else:
+            st.session_state["flash"] = f"Saved {lead['company']}."
+            st.rerun()
+    if b.button("Delete lead", key="delete" + key, use_container_width=True):
+        st.session_state["confirm_delete"] = key
+    if st.session_state.get("confirm_delete") == key:
+        st.warning(f"Delete {lead['company']} for good? This cannot be undone.")
+        a, b = st.columns(2)
+        if a.button("Yes, delete", type="primary", key="yes" + key, use_container_width=True):
+            try:
+                save(leads.drop(i))
+            except Exception as error:
+                st.error(f"Not deleted: {error}")
+            else:
+                st.session_state.pop("confirm_delete", None)
+                st.session_state.pop("open_lead", None)
+                st.session_state["flash"] = f"Deleted {lead['company']}."
+                st.rerun()
+        if b.button("Cancel", key="no" + key, use_container_width=True):
+            st.session_state.pop("confirm_delete", None)
+            st.rerun()
+    if flash:
+        st.success(flash)
