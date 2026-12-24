@@ -115,6 +115,7 @@ function render() {
         <div class="lead-card-tags"><span class="lead-tag">${esc(LABEL[j.status] || j.status)}</span><span class="lead-tag">${j.paymentStatus === "paid" ? "Paid" : "Unpaid"}</span></div>
         <small>${[j.amount ? inr(j.amount) : "", j.deadline ? "Due " + esc(j.deadline) : ""].filter(Boolean).join(" · ")}</small>
         ${subs ? `<small>${subs}</small>` : ""}
+        ${j.coordNote ? `<small>Coordinator: ${esc(j.coordNote)}</small>` : ""}
         ${j.feedback && j.status === "changes_requested" ? `<small style="color:#ff8a8a;">Feedback sent: ${esc(j.feedback)}</small>` : ""}
         <div class="request-actions-row" style="margin-top:4px;">
           ${j.status === "submitted" ? btn("approve", "Approve") + btn("changes", "Request changes") : ""}
