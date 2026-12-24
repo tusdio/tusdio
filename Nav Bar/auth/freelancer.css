@@ -23,3 +23,16 @@
 .fl-form { display: grid; gap: 8px; }
 .fl-form input, .fl-form textarea { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: #fff; font: inherit; }
 .fl-empty { color: #86868b; padding: 18px 4px; }
+/* Availability, progress steps and larger summary */
+.welcome-card h2 { font-size: clamp(32px, 6vw, 56px); letter-spacing: -.03em; }
+#flNext { font-size: 18px; color: #fff; }
+.fl-load { display: inline-flex; margin-top: 16px; padding: 4px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); }
+.fl-load button { padding: 8px 16px; border: 0; border-radius: 999px; background: none; color: #c8c8c8; font: inherit; font-size: 13px; cursor: pointer; }
+.fl-load button[aria-pressed="true"] { background: #fff; color: #000; }
+.fl-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fl-steps li { border-top: 3px solid rgba(255,255,255,.14); padding-top: 6px; font-size: 11px; color: #86868b; }
+.fl-steps li.on { border-color: #fff; color: #fff; }
+.fl-meta a { color: #fff; text-decoration: underline; }
+.fl-job .save-btn:not(.ghost-btn) { background: #fff; color: #000; }
+.fl-tab[hidden] { display: none; }
+.fl-load button:focus-visible, .fl-tab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
