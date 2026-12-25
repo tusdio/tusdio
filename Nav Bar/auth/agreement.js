@@ -5,6 +5,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/fi
 
 const $ = (id) => document.getElementById(id);
 const onPage = !!$("agBody");
+const viewId = new URLSearchParams(location.search).get("id"); // owner opening a client's copy
 
 /* Project details come from the client's own record on the dashboard. */
 async function schedule(user) {
@@ -58,7 +59,7 @@ onAuthStateChanged(auth, async (user) => {
   try {
     const terms = (await getDoc(doc(db, "agreements", "current"))).data();
     if (!terms) { if (onPage) $("agStatus").textContent = "No agreement has been published yet."; return; }
-    const ref = doc(db, "agreement_acceptances", `${user.uid}_${terms.version}`);
+    const ref = doc(db, "agreement_acceptances", (onPage && viewId) || `${user.uid}_${terms.version}`);
     const signed = (await getDoc(ref)).data();
 
     if (!onPage) {
@@ -67,19 +68,31 @@ onAuthStateChanged(auth, async (user) => {
       return;
     }
 
-    $("agTitle").textContent = terms.title;
+    if (viewId) {
+      const back = document.querySelector("header a");
+      back.href = "owner/owner.html";
+      back.textContent = "← Owner Panel";
+      if (!signed) { $("agStatus").textContent = "That signed agreement was not found."; return; }
+    }
+    $("agTitle").textContent = signed?.title || terms.title;
     render(signed ? signed.text : terms.body);
     const details = signed?.details || await schedule(user);
     table(details);
     $("agSheet").hidden = false;
     if (terms.signature?.startsWith("data:image/")) { $("agSign").src = terms.signature; $("agSign").hidden = false; }
-    $("agIssued").textContent = terms.updatedAt ? "Date: " + new Date(terms.updatedAt).toLocaleDateString("en-GB") : "";
+    $("agIssued").textContent = terms.updatedAt && (!signed || signed.version === terms.version) ? "Date: " + new Date(terms.updatedAt).toLocaleDateString("en-GB") : "";
+    const email = signed?.email || user.email;
+    const clientLines = (name) => {
+      $("agClient").style.whiteSpace = "pre-line";
+      $("agClient").textContent = `Name: ${name}\nEmail: ${email}`;
+    };
+    clientLines("");
     const done = (name, date) => {
       $("agName2").textContent = name;
-      $("agClient").textContent = "Name: " + name;
+      clientLines(name);
       $("agDate").textContent = "Date: " + (date ? date.toLocaleDateString("en-GB") : "");
       $("agForm").hidden = true;
-      $("agStatus").textContent = `Version ${terms.version}. Accepted by ${name}${date ? " on " + date.toLocaleDateString("en-GB") : ""}. Use your browser's print option to save a copy.`;
+      $("agStatus").textContent = `Version ${signed?.version || terms.version}. Accepted by ${name}${date ? " on " + date.toLocaleDateString("en-GB") : ""}. Use your browser's print option to save a copy.`;
     };
     if (signed) return done(signed.typedName, signed.acceptedAt?.toDate());
 
