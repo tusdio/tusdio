@@ -17,6 +17,8 @@ onAuthStateChanged(auth, async (user) => {
       <h3>Client agreement</h3>
       <input id="agTitleInput" maxlength="150" style="padding:12px;border-radius:12px;border:1px solid #333;background:#111;color:#fff">
       <textarea id="agText" rows="16" style="padding:14px;border-radius:12px;border:1px solid #333;background:#111;color:#fff;font:inherit"></textarea>
+      <label>Your signature image (PNG, under 300 KB) <input type="file" id="agSignFile" accept="image/png,image/jpeg"></label>
+      <img id="agSignPreview" alt="Saved signature" style="max-height:70px;background:#fff;justify-self:start;padding:6px" hidden>
       <button type="button" id="agPublish" class="save-btn">Publish to clients</button>
       <p id="agMessage" class="save-message"></p>
       <h3>Accepted by</h3>
@@ -30,6 +32,18 @@ onAuthStateChanged(auth, async (user) => {
   $("agTitleInput").value = current?.title || "Client Service Agreement";
   $("agText").value = current?.body || STARTER;
 
+  let signature = current?.signature || "";
+  const preview = () => { $("agSignPreview").hidden = !signature; if (signature) $("agSignPreview").src = signature; };
+  preview();
+  $("agSignFile").onchange = () => {
+    const file = $("agSignFile").files[0];
+    if (!file) return;
+    if (file.size > 300000) { $("agMessage").textContent = "Choose an image under 300 KB."; return; }
+    const reader = new FileReader();
+    reader.onload = () => { signature = reader.result; preview(); $("agMessage").textContent = "Signature added. Publish to save it."; };
+    reader.readAsDataURL(file);
+  };
+
   $("agPublish").onclick = async () => {
     const title = $("agTitleInput").value.trim(), body = $("agText").value.trim();
     if (!title || !body || /\[[^\]]+\]/.test(body)) {
@@ -37,8 +51,8 @@ onAuthStateChanged(auth, async (user) => {
     }
     const version = (current?.version || 0) + 1;
     try {
-      await setDoc(ref, { title, body, version, updatedAt: new Date().toISOString() });
-      current = { title, body, version };
+      await setDoc(ref, { title, body, signature, version, updatedAt: new Date().toISOString() });
+      current = { title, body, signature, version };
       $("agMessage").textContent = `Published version ${version}. Clients will be asked to accept it.`;
     } catch (error) { console.error(error); $("agMessage").textContent = "Could not publish."; }
   };
@@ -47,7 +61,7 @@ onAuthStateChanged(auth, async (user) => {
     const rows = snap.docs.map((d) => d.data())
       .sort((a, b) => (b.acceptedAt?.seconds || 0) - (a.acceptedAt?.seconds || 0));
     $("agList").innerHTML = rows.map((r) =>
-      `<li>${esc(r.typedName)} (${esc(r.email)}), version ${esc(r.version)}, ${r.acceptedAt ? esc(r.acceptedAt.toDate().toLocaleDateString("en-GB")) : ""}</li>`
+      `<li>${esc(r.typedName)}, ${esc(r.details?.["Client / business"])} ${esc(r.details?.Phone)} (${esc(r.email)}), version ${esc(r.version)}, ${r.acceptedAt ? esc(r.acceptedAt.toDate().toLocaleDateString("en-GB")) : ""}</li>`
     ).join("") || "<li>No one yet.</li>";
   }, (error) => console.error("Acceptances", error));
 });
