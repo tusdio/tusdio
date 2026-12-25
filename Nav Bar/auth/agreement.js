@@ -6,10 +6,26 @@ import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/fi
 const $ = (id) => document.getElementById(id);
 const onPage = !!$("agBody");
 
+/* Plain text to headings, bullets and paragraphs. textContent keeps it safe. */
+function render(text) {
+  const body = $("agBody");
+  body.textContent = "";
+  let list = null;
+  for (const line of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const bullet = line.startsWith("- ");
+    const el = document.createElement(bullet ? "li" : /^\d{1,2}\. .{1,70}$/.test(line) ? "h2" : "p");
+    el.textContent = bullet ? line.slice(2) : line;
+    if (!bullet) { list = null; body.append(el); continue; }
+    if (!list) body.append((list = document.createElement("ul")));
+    list.append(el);
+  }
+}
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) { if (onPage) location.href = "login.html"; return; }
   if (!onPage && !$("agLink")) {
-    $("mainNav")?.insertAdjacentHTML("beforeend", `<a href="agreement.html" id="agLink">Agreement</a>`);
+    // sit inside the menu list, so it looks like the other links
+    document.querySelector("#mainNav ul")?.insertAdjacentHTML("beforeend", `<li><a href="agreement.html" id="agLink">Agreement</a></li>`);
   }
   try {
     const terms = (await getDoc(doc(db, "agreements", "current"))).data();
@@ -24,7 +40,7 @@ onAuthStateChanged(auth, async (user) => {
     }
 
     $("agTitle").textContent = terms.title;
-    $("agBody").textContent = signed ? signed.text : terms.body;
+    render(signed ? signed.text : terms.body);
     const done = (name, date) => {
       $("agForm").hidden = true;
       $("agStatus").textContent = `Version ${terms.version}. Accepted by ${name}${date ? " on " + date.toLocaleDateString("en-GB") : ""}. Use your browser's print option to save a copy.`;
