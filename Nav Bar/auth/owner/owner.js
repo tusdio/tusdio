@@ -4346,6 +4346,7 @@ function renderContracts() {
           <strong>${escapeHtml(client?.name || c.clientName || "Unknown client")}</strong>
           <span class="badge ${statusBadgeClass(c.status)}">${escapeHtml(c.status || "DRAFT")}</span>
         </div>
+        ${client?.email || c.clientEmail ? `<small style="overflow-wrap:anywhere">${escapeHtml(client?.email || c.clientEmail)}</small>` : ""}
         <small>₹${(Number(c.value) || 0).toLocaleString("en-IN")}</small>
         <div class="client-card-foot">
           <span>${escapeHtml(c.startDate || "—")} → ${escapeHtml(c.endDate || "—")}</span>
