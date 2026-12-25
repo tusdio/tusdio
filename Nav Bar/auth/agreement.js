@@ -54,7 +54,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) { if (onPage) location.href = "login.html"; return; }
   if (!onPage && !$("agLink")) {
     // sit inside the menu list, so it looks like the other links
-    document.querySelector("#mainNav ul")?.insertAdjacentHTML("beforeend", `<li><a href="agreement.html" id="agLink">Agreement</a></li>`);
+    $("navUserArea")?.insertAdjacentHTML("beforebegin", `<li><a href="agreement.html" id="agLink">Agreement</a></li>`);
   }
   try {
     const terms = (await getDoc(doc(db, "agreements", "current"))).data();
