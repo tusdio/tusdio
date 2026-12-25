@@ -58,10 +58,10 @@ onAuthStateChanged(auth, async (user) => {
   };
 
   onSnapshot(collection(db, "agreement_acceptances"), (snap) => {
-    const rows = snap.docs.map((d) => d.data())
+    const rows = snap.docs.map((d) => ({ ...d.data(), id: d.id }))
       .sort((a, b) => (b.acceptedAt?.seconds || 0) - (a.acceptedAt?.seconds || 0));
     $("agList").innerHTML = rows.map((r) =>
-      `<li>${esc(r.typedName)}, ${esc(r.details?.["Client / business"])} ${esc(r.details?.Phone)} (${esc(r.email)}), version ${esc(r.version)}, ${r.acceptedAt ? esc(r.acceptedAt.toDate().toLocaleDateString("en-GB")) : ""}</li>`
+      `<li>${esc(r.typedName)}, ${esc(r.details?.["Client / business"])} ${esc(r.details?.Phone)} (${esc(r.email)}), version ${esc(r.version)}, ${r.acceptedAt ? esc(r.acceptedAt.toDate().toLocaleDateString("en-GB")) : ""} · <a href="../agreement.html?id=${encodeURIComponent(r.id)}" target="_blank" style="color:#fff;text-decoration:underline">View agreement</a></li>`
     ).join("") || "<li>No one yet.</li>";
   }, (error) => console.error("Acceptances", error));
 });
