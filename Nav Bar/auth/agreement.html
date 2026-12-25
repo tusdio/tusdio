@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Client Agreement | TUSDIO</title>
+  <style>
+    body{margin:0;background:#000;color:#f5f5f7;font:16px/1.65 Inter,system-ui,sans-serif}
+    main{max-width:720px;margin:auto;padding:32px 20px 64px}
+    a{color:#fff} h1{font-size:40px;letter-spacing:-.03em;margin:24px 0 4px}
+    #agBody{white-space:pre-wrap;border:1px solid #2a2a2a;border-radius:20px;padding:24px;background:#0b0b0b}
+    form{margin-top:24px;display:grid;gap:14px} form[hidden]{display:none}
+    input[type=text]{padding:12px 14px;border-radius:12px;border:1px solid #333;background:#111;color:#fff;font:inherit}
+    button{padding:13px;border:0;border-radius:999px;background:#fff;color:#000;font:600 15px inherit;cursor:pointer}
+    .muted{color:#8e8e93;font-size:14px}
+    @media print{body{background:#fff;color:#000}#agBody{background:#fff}a,form{display:none}}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="users.html">← Back to dashboard</a>
+    <h1 id="agTitle">Client Agreement</h1>
+    <p class="muted" id="agStatus">Loading…</p>
+    <div id="agBody"></div>
+    <form id="agForm" hidden>
+      <label><input type="checkbox" required> I have read and agree to these terms.</label>
+      <input type="text" id="agName" required minlength="3" maxlength="100" placeholder="Type your full name" autocomplete="name">
+      <button type="submit">Accept agreement</button>
+    </form>
+  </main>
+  <script type="module" src="agreement.js"></script>
+</body>
+</html>
