@@ -23,6 +23,23 @@
     input[type=text]{padding:13px 16px;border-radius:12px;border:1px solid #333;background:#111;color:#fff;font:inherit}
     button{padding:14px;border:0;border-radius:999px;background:#fff;color:#000;font:600 15px/1 inherit;font-family:inherit;cursor:pointer}
     @media print{body,#agBody{background:#fff;color:#000}#agBody{border:0;padding:0}#agBody h2{color:#000}header a,form{display:none}}
+    /* the agreement reads as a paper document */
+    #agSheet{margin-top:28px;background:#fff;color:#222;border-radius:14px;padding:clamp(22px,6vw,60px)}
+    #agSheet[hidden]{display:none}
+    .letterhead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:2px solid #000;padding-bottom:14px;font-size:13px}
+    .letterhead b{font-size:24px;color:#000}
+    #agSheet #agBody{border:0;background:none;color:#222;padding:0;margin:0;border-radius:0}
+    #agSheet #agBody h2{color:#000;border-color:#e3e3e3}
+    table{width:100%;border-collapse:collapse;margin:22px 0;font-size:14px}
+    caption{text-align:left;font-weight:600;color:#000;padding-bottom:6px}
+    th,td{border:1px solid #ddd;padding:9px 12px;text-align:left;vertical-align:top}
+    th{width:40%;background:#f6f6f6;font-weight:500}
+    .signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:32px;margin-top:36px;break-inside:avoid}
+    .signs p{margin:4px 0}
+    .line{height:74px;border-bottom:1px solid #000;display:flex;align-items:flex-end}
+    .line img{max-height:70px;max-width:100%}
+    #agName2{font:italic 26px "Snell Roundhand","Brush Script MT",cursive}
+    @media print{header,main>.eyebrow,main>h1,main>.muted{display:none}#agSheet{padding:0;margin:0}.letterhead+h3{margin-top:18px}}
   </style>
 </head>
 <body>
@@ -31,10 +48,21 @@
     <p class="eyebrow">Branding &amp; Product Design Agency</p>
     <h1 id="agTitle">Client Service Agreement</h1>
     <p class="muted" id="agStatus">Loading…</p>
-    <div id="agBody"></div>
+    <article id="agSheet" hidden>
+      <div class="letterhead"><b>TUSDIO.</b><span>team@tusdio.online · tusdio.online</span></div>
+      <h3>Client Service Agreement</h3>
+      <table><caption>Project schedule</caption><tbody id="agDetails"></tbody></table>
+      <div id="agBody"></div>
+      <div class="signs">
+        <div><p><b>For TUSDIO</b></p><div class="line"><img id="agSign" alt="Signature of Tushaar" hidden></div><p>Name: Tushaar</p><p id="agIssued"></p></div>
+        <div><p><b>For Client</b></p><div class="line"><span id="agName2"></span></div><p id="agClient">Name:</p><p id="agDate">Date:</p></div>
+      </div>
+    </article>
     <form id="agForm" hidden>
+      <input type="text" id="agBusiness" required maxlength="120" placeholder="Business name (or your own name)">
+      <input type="text" id="agPhone" required maxlength="30" placeholder="Phone number" autocomplete="tel">
       <label><input type="checkbox" required> I have read and agree to these terms.</label>
-      <input type="text" id="agName" required minlength="3" maxlength="100" placeholder="Type your full name" autocomplete="name">
+      <input type="text" id="agName" required minlength="3" maxlength="100" placeholder="Type your full name as your signature" autocomplete="name">
       <button type="submit">Accept agreement</button>
     </form>
   </main>
