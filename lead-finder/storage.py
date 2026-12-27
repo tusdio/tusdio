@@ -9,7 +9,7 @@ import streamlit as st
 NAMES = {"category": "industry", "service": "serviceInterested", "maps_url": "mapsUrl",
          "instagram_dm": "instagramDm", "email_subject": "emailSubject", "email_body": "emailBody",
          "followup_message": "followupMessage", "followup_date": "nextFollowUpAt"}
-STATUS = {"New": "NEW", "Contacted": "CONTACTED", "Replied": "QUALIFIED", "Call booked": "MEETING",
+STATUS = {"New": "NEW", "Contacted": "CONTACTED", "No reply": "NO_REPLY", "Replied": "QUALIFIED", "Call booked": "MEETING",
           "Proposal": "PROPOSAL", "Negotiation": "NEGOTIATION", "Won": "WON", "Not a fit": "LOST"}
 LABEL = {v: k for k, v in STATUS.items()}
 
