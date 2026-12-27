@@ -402,7 +402,11 @@ with list_tab:
                       index=leads.index, dtype=str)
     counts = {name: int((boxes == name).sum()) for name in BOXES}
     counts["All"] = len(leads)
+    # The counts in the labels change after a save, and the browser then loses the choice.
+    # Keep our own copy and hand it back to the buttons every time.
+    st.session_state["box"] = st.session_state.get("kept_box", "New")
     box = st.radio("Show", list(BOXES), horizontal=True, key="box",
+                   on_change=lambda: st.session_state.update(kept_box=st.session_state["box"]),
                    format_func=lambda name: f"{name} ({counts[name]})")
     st.info(BOXES[box])
     a, b, c, d = st.columns([2, 2, 2, 1])
