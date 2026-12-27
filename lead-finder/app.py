@@ -425,7 +425,17 @@ with list_tab:
     i = rows[opened]
     spot = order.index(opened)
     after = order[(spot + 1) % len(order)]
+    before = order[spot - 1]
+
+    def arrows(place):
+        """Previous and Next buttons. Both ends wrap round."""
+        for column, label, target in zip(st.columns(2), ("← Previous", "Next →"), (before, after)):
+            column.button(label, key=place + label, use_container_width=True,
+                          disabled=len(order) < 2, on_click=st.session_state.update,
+                          kwargs={"open_lead": target})
+
     st.caption(f"Lead {spot + 1} of {len(order)}")
+    arrows("top")
     lead = leads.loc[i].to_dict()
     key = lead["company"] + lead["address"]
     st.subheader(lead["company"])
@@ -518,5 +528,6 @@ with list_tab:
         if b.button("Cancel", key="no" + key, use_container_width=True):
             st.session_state.pop("confirm_delete", None)
             st.rerun()
+    arrows("bottom")
     if flash:
         st.success(flash)
