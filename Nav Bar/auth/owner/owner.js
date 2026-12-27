@@ -2103,7 +2103,7 @@ let leadFilterStatus = "all";
 let leadSearchTerm = "";
 let leadViewMode = "list"; // "list" | "kanban"
 
-const LEAD_STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "MEETING", "PROPOSAL", "NEGOTIATION", "WON", "LOST"];
+const LEAD_STATUSES = ["NEW", "CONTACTED", "NO_REPLY", "QUALIFIED", "MEETING", "PROPOSAL", "NEGOTIATION", "WON", "LOST"];
 const LEAD_SOURCES = ["Instagram", "LinkedIn", "Cold Email", "Website", "Referral", "Behance", "Freebie", "Existing Client", "Lead Finder", "Other"];
 
 /* Element refs — Leads tab */
@@ -4778,7 +4778,7 @@ function renderConversionFunnel() {
   const stages = ["NEW", "CONTACTED", "QUALIFIED", "MEETING", "PROPOSAL", "NEGOTIATION", "WON"];
   // A lead "reached" a stage if it's currently there or anywhere further
   // along (including LOST, since it still passed through earlier stages).
-  const stageIndex = (status) => status === "LOST" ? stages.length : stages.indexOf(status);
+  const stageIndex = (status) => status === "LOST" ? stages.length : stages.indexOf(status === "NO_REPLY" ? "CONTACTED" : status);
   const stageLeads = stages.map((s, idx) => leads.filter((l) => stageIndex(l.status || "NEW") >= idx));
   const counts = stageLeads.map((l) => l.length);
   const max = Math.max(1, counts[0]);
