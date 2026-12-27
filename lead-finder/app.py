@@ -195,14 +195,36 @@ Write the four messages and the email subject in {language}. Keep the rest in En
         lead[field] = "; ".join(map(str, value)) if isinstance(value, list) else str(value)
 
 
-BOXES = ["New", "Saved and contacted", "Closed", "All"]
+# Each list, with what to do in it. Every lead is in exactly one (apart from "All").
+BOXES = {
+    "New": "Read the review, then save the good ones and delete the rest.",
+    "To contact": "Saved but not messaged yet. Send the first message.",
+    "Follow up now": "Due today or overdue. Send the follow-up message.",
+    "Waiting": "Contacted. Nothing to do until the follow-up date.",
+    "No reply": "Try another channel, or mark as Not a fit.",
+    "In talks": "Replied, call booked, proposal or negotiation. Your most important leads.",
+    "Won": "Your clients.",
+    "Not a fit": "Closed. No action needed.",
+    "All": "Every lead.",
+}
 
 
-def box_of(status, reviewed):
-    """Which list a lead sits in. A new lead leaves "New" once you save it."""
+def box_of(status, reviewed, followup=""):
+    """Which list a lead sits in."""
     if status in ("Won", "Not a fit"):
-        return "Closed"
-    return "New" if status == "New" and not reviewed else "Saved and contacted"
+        return status
+    try:
+        if date.fromisoformat(followup) <= date.today():
+            return "Follow up now"
+    except ValueError:
+        pass  # no date, or one typed by hand in the CRM
+    if status == "New":
+        return "To contact" if reviewed else "New"
+    if status == "Contacted":
+        return "Waiting"
+    if status == "No reply":
+        return "No reply"
+    return "In talks"
 
 
 def ident(row):
@@ -375,10 +397,14 @@ with list_tab:
             st.warning(f"{still} still failed. Try again in a few minutes.")
         else:
             st.rerun()
-    boxes = pd.Series([box_of(x, y) for x, y in zip(leads["status"], leads["reviewed"])],
+    boxes = pd.Series([box_of(*row) for row in zip(leads["status"], leads["reviewed"],
+                                                   leads["followup_date"])],
                       index=leads.index, dtype=str)
-    box = st.radio("Show", BOXES, horizontal=True, key="box")
-    st.caption(" · ".join(f"{name}: {int((boxes == name).sum())}" for name in BOXES[:-1]))
+    counts = {name: int((boxes == name).sum()) for name in BOXES}
+    counts["All"] = len(leads)
+    box = st.radio("Show", list(BOXES), horizontal=True, key="box",
+                   format_func=lambda name: f"{name} ({counts[name]})")
+    st.info(BOXES[box])
     a, b, c, d = st.columns([2, 2, 2, 1])
     query = a.text_input("Search name, type or city")
     chosen = b.multiselect("Status", STATUSES)
