@@ -276,7 +276,6 @@ function setupDownloadGate() {
    The array position (index) is the ID used by share links,
    likes, saves and "recently viewed". Inserting or deleting
    in the middle breaks all of those for existing visitors.
-   After adding, run:  node generate-share-pages.js
    ========================================================= */
 
 const freebies = [
@@ -421,11 +420,11 @@ Contact TUSDIO and let's make your story live.`;
    SHARE URL BUILDER
    ========================================================= */
 
-const SHARE_BASE_URL = "https://tusdio.online/freebie/share";
+// The Cloudflare Worker (clean-urls-worker.js) gives each of these links its own preview picture.
+const SHARE_BASE_URL = "https://tusdio.online/freebies";
 
 function buildShareUrl(index) {
-    if (index >= 1000) return `${window.location.origin}${window.location.pathname}#freebie-${index}`;
-    return `${SHARE_BASE_URL}/${index}/`;
+    return `${SHARE_BASE_URL}/${index}`;
 }
 
 
