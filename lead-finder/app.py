@@ -489,31 +489,48 @@ with list_tab:
     st.write(f"**Where we can help:** {lead['gaps']}")
     st.write(f"**Contacts:** {lead['phone'] or '-'} | {lead['email'] or '-'}")
     field = "ig" + key
-    st.session_state.setdefault(field, lead["instagram"])
 
-    def tidy():
-        """Show what was typed as a full link."""
-        link = instagram_link(st.session_state[field])
-        if link is not None:
-            st.session_state[field] = link
-
-    a, b = st.columns([4, 1], vertical_alignment="bottom")
-    typed = a.text_input("Instagram ID or link", key=field,
-                         help="Fix a wrong ID here. Leave it empty to remove it.")
-    if b.button("Save Instagram", key="save" + field, on_click=tidy, use_container_width=True):
-        link = instagram_link(typed)
-        if link is None:
-            st.error("That is not an Instagram ID or profile link.")
+    def edit_instagram():
+        """Open or close the edit box."""
+        if st.session_state.get("editing") == key:
+            st.session_state.pop("editing")
         else:
-            leads.at[i, "instagram"] = lead["instagram"] = link
-            try:
-                save(leads)
-                st.success("Instagram saved." if link else "Instagram removed.")
-            except Exception as error:
-                st.error(f"Not saved: {error}")
-    links = [(n, lead[k]) for n, k in (("Instagram", "instagram"), ("LinkedIn", "linkedin"),
-             ("Website", "website"), ("Google Maps", "maps_url")) if lead[k].startswith("http")]
-    for column, (label, url) in zip(st.columns(4), links):
+            st.session_state.update({"editing": key, field: lead["instagram"]})
+
+    def save_instagram():
+        link = instagram_link(st.session_state[field])
+        if link is None:
+            st.session_state["ig_note"] = (st.error, "That is not an Instagram ID or profile link.")
+            return
+        leads.at[i, "instagram"] = link
+        try:
+            save(leads)
+        except Exception as error:
+            st.session_state["ig_note"] = (st.error, f"Not saved: {error}")
+            return
+        st.session_state.pop("editing", None)
+        st.session_state["ig_note"] = (st.success, "Instagram saved." if link else "Instagram removed.")
+
+    if "ig_note" in st.session_state:
+        show, text = st.session_state.pop("ig_note")
+        show(text)
+    if st.session_state.get("editing") == key:
+        st.session_state.setdefault(field, lead["instagram"])
+        with st.form("form" + field, border=False):
+            a, b = st.columns([4, 1], vertical_alignment="bottom")
+            a.text_input("Instagram ID or link", key=field, placeholder="brandname or profile link")
+            b.form_submit_button("Save", on_click=save_instagram, use_container_width=True)
+
+    insta, pencil, *others = st.columns([1.2, 1, 1.2, 1.2, 1.5])
+    if lead["instagram"].startswith("http"):
+        insta.link_button("Instagram", lead["instagram"])
+    else:
+        insta.write("No Instagram")
+    pencil.button("✏️ Edit", key="edit" + field, on_click=edit_instagram,
+                  help="Change the Instagram ID")
+    links = [(n, lead[k]) for n, k in (("LinkedIn", "linkedin"), ("Website", "website"),
+             ("Google Maps", "maps_url")) if lead[k].startswith("http")]
+    for column, (label, url) in zip(others, links):
         column.link_button(label, url)
 
     if st.button("Rewrite AI review and messages"):
@@ -601,3 +618,4 @@ with list_tab:
     arrows("bottom")
     if flash:
         st.success(flash)
+    
