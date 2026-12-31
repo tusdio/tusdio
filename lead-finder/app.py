@@ -94,6 +94,21 @@ def profile(url, site):
     return f"https://www.{match.group(0)}" if match else ""
 
 
+def instagram_link(typed):
+    """An ID, @ID or profile link as a full link. "" stays "", anything else gives None."""
+    handle = typed.strip()
+    if not handle:
+        return ""
+    link = re.match(r"(?:https?://)?(?:www\.)?instagram\.com/([^?#]*)", handle, re.I)
+    if link:
+        handle = link.group(1).strip("/")
+    handle = handle.lstrip("@")
+    if (not re.fullmatch(r"[A-Za-z0-9._]{1,30}", handle)
+            or handle.lower() in ("p", "reel", "reels", "explore", "stories", "share")):
+        return None
+    return f"https://www.instagram.com/{handle}"
+
+
 def read_website(lead):
     """Fill missing contacts from the business's own site. Returns the page text."""
     queue, seen, text = [lead["website"]], set(), ""
@@ -388,6 +403,7 @@ with list_tab:
             try:
                 text = read_website(item) if item["website"] else ""
                 ai_review(gemini, item, text, language)
+                item["instagram"] = leads.at[row, "instagram"] or item["instagram"]
                 leads.loc[row] = pd.Series(item)
                 save(leads)
             except API_ERRORS:
@@ -472,6 +488,29 @@ with list_tab:
     st.write(lead["background"])
     st.write(f"**Where we can help:** {lead['gaps']}")
     st.write(f"**Contacts:** {lead['phone'] or '-'} | {lead['email'] or '-'}")
+    field = "ig" + key
+    st.session_state.setdefault(field, lead["instagram"])
+
+    def tidy():
+        """Show what was typed as a full link."""
+        link = instagram_link(st.session_state[field])
+        if link is not None:
+            st.session_state[field] = link
+
+    a, b = st.columns([4, 1], vertical_alignment="bottom")
+    typed = a.text_input("Instagram ID or link", key=field,
+                         help="Fix a wrong ID here. Leave it empty to remove it.")
+    if b.button("Save Instagram", key="save" + field, on_click=tidy, use_container_width=True):
+        link = instagram_link(typed)
+        if link is None:
+            st.error("That is not an Instagram ID or profile link.")
+        else:
+            leads.at[i, "instagram"] = lead["instagram"] = link
+            try:
+                save(leads)
+                st.success("Instagram saved." if link else "Instagram removed.")
+            except Exception as error:
+                st.error(f"Not saved: {error}")
     links = [(n, lead[k]) for n, k in (("Instagram", "instagram"), ("LinkedIn", "linkedin"),
              ("Website", "website"), ("Google Maps", "maps_url")) if lead[k].startswith("http")]
     for column, (label, url) in zip(st.columns(4), links):
@@ -481,6 +520,7 @@ with list_tab:
         try:
             with st.spinner("Writing"):
                 ai_review(gemini, lead, read_website(lead) if lead["website"] else "", language)
+            lead["instagram"] = leads.at[i, "instagram"]
             leads.loc[i] = pd.Series(lead)
             save(leads)
             for name in ("message", "instagram_dm", "email_subject", "email_body",
